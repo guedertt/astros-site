@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | a lente (esboço 19)</title>
+<!-- Esboco 19. Pedido do Gabriel em 2026-11-11: "a distorcao que eu falo e a distorcao que a estrela cria do
+     espaco-tempo para ter essas imagens, e tudo ser uma coisa so, e nao so uma estrela e coisas atras"; "mais
+     aparente e bem enfeitada". A gigante azul dobra o espaco (lente gravitacional, exagerada de proposito: o lado
+     mistico). As versoes da Astros estao atras dela, cada uma mais funda (mais antiga); so se veem pela dobra, como
+     arcos e aneis de imagem em volta da estrela. O texto de cada versao vem junto, dentro da imagem, e curva com ela.
+     Mover o ponto de vista (o mouse ja desloca a cabeca; voar desloca de verdade) desliza os arcos: e assim que se le.
+     A Terra fica embaixo, como horizonte: a regua de tamanho.
+     Controles: mouse = olhar e deslocar a cabeca; segurar o botao no vazio = voar para onde olha (acelera aos poucos);
+     W A S D; Shift acelera; agarrar a estrela e arrastar gira a historia em volta dela.
+     ?cam=x,y,z&olha=x,y,z camera fixa   ?mx=-1..1&my=-1..1 cabeca fixa   ?sem-intro   ?print
+     Lente: equacao de massa pontual (desvio = k / distancia), com k escolhido por versao para os aneis se abrirem.
+     Textos: rascunho de agente. Terra: NASA Black Marble (dominio publico). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070D; }
+  body { font-family: "Jost", sans-serif; color: #E6E1D6; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #gl.mao { cursor: grab; } #gl.agarrado { cursor: grabbing; }
+  .marca { position: fixed; top: 28px; left: max(32px, 6vw); margin: 0; font-size: 14px; letter-spacing: .32em; z-index: 4; }
+  .esboco { position: fixed; z-index: 5; right: 20px; bottom: 16px; margin: 0; max-width: calc(100% - 40px); text-align: right; font: 400 12px/1.4 system-ui, sans-serif; color: #7D838C; }
+  .so-leitor { position: absolute; left: -9999px; }
+  @media (max-width: 720px) { .marca { left: 20px; top: 20px; } }
+</style>
+<script src="ativos/tempo-imagens.js"></script>
+<script src="ativos/terra-luzes.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<p class="marca">ASTROS</p>
+<main class="so-leitor"><h1>Astros: como este site foi feito</h1><ol id="lista"></ol></main>
+<p class="esboco" id="barra">esboço 19 · mova o mouse para mudar o ponto de vista · segurar voa · W A S D · agarre a estrela e gire</p>
+
+<script type="module">
+import * as THREE from 'three';
+
+// da mais velha para a de hoje
+const VERSOES = [
+  { data: '16 de outubro', txt: 'Um filme de cinco atos no espaço. Começava pela imagem, não pelo problema.', img: 0 },
+  { data: '16 de outubro', txt: 'O filme terminava numa colisão de galáxias. Era grandioso e não dizia nada sobre sites.', img: 1 },
+  { data: '9 de novembro', txt: 'A frase que mudou o rumo. O site passa a falar de quem o visita.', img: 'frase' },
+  { data: '9 de novembro', txt: 'O site genérico entra. O problema aparece antes de qualquer palavra.', img: 2 },
+  { data: '10 de novembro', txt: 'A câmera recua: o site é um entre milhares iguais.', img: 3 },
+  { data: '10 de novembro', txt: 'As ruas viram cidade, e a cidade vira a Terra à noite.', img: 4 },
+  { data: '10 de novembro', txt: 'A segunda parte como página comum. Saiu: não era o mesmo mundo.', img: 5 },
+  { data: '10 de novembro', txt: 'Constelações. A pessoa só assistia.', img: 6 },
+  { data: '10 de novembro', txt: 'O observatório. Ficou o gesto de tirar o ruído; saiu a sala pequena.', img: 7 },
+  { data: '10 de novembro', txt: 'A primeira parte construída de verdade. É o que você acabou de atravessar.', img: 8 },
+];
+const N = VERSOES.length;
+
+const q = new URLSearchParams(location.search);
+const CALMO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vec = (s) => s ? s.split(',').map(Number) : null;
+const CAM_FIXA = vec(q.get('cam')), OLHA_FIXA = vec(q.get('olha'));
+if (q.has('print')) document.getElementById('barra').hidden = true;
+document.getElementById('lista').innerHTML = VERSOES.map(v => `<li>${v.data}: ${v.txt}</li>`).join('');
+await document.fonts.load('300 40px Jost'); await document.fonts.load('500 26px Jost');
+
+// ---------- o atlas: cada versao e um quadro 1024x768, a tela real em cima e o que mudou escrito embaixo.
+// O texto faz parte da imagem: a mesma dobra do espaco curva os dois.
+const TW = 1024, TH = 768, COLS = 2, ROWS = 5;
+const atlas = document.createElement('canvas'); atlas.width = TW * COLS; atlas.height = TH * ROWS;
+const g = atlas.getContext('2d');
+const carrega = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
+const imgs = await Promise.all(window.TEMPO_IMAGENS.map(carrega));
+VERSOES.forEach((v, i) => {
+  const x = (i % COLS) * TW, y = Math.floor(i / COLS) * TH;
+  g.fillStyle = '#05070D'; g.fillRect(x, y, TW, TH);
+  if (v.img === 'frase') { g.fillStyle = '#E6E1D6'; g.textAlign = 'center'; g.font = '300 78px Jost'; g.fillText('Estrelas não pedem', x + TW / 2, y + 290); g.fillText('para serem vistas.', x + TW / 2, y + 390); g.textAlign = 'left'; }
+  else g.drawImage(imgs[v.img], x, y, TW, 640);
+  g.fillStyle = '#9aa0a8'; g.font = '500 26px Jost'; g.fillText(v.data, x + 28, y + 680);
+  g.fillStyle = '#E6E1D6'; g.font = '300 34px Jost'; g.fillText(v.txt, x + 28, y + 728, TW - 56);
+});
+const texAtlas = new THREE.CanvasTexture(atlas); texAtlas.colorSpace = THREE.SRGBColorSpace;
+texAtlas.minFilter = THREE.LinearMipmapLinearFilter; texAtlas.anisotropy = 8;
+
+// ---------- o mundo (unidade = raio da Terra)
+const R = 100;                                        // a gigante azul, no centro: 100 Terras de raio
+const DC0 = 500;                                      // distancia de onde se olha, no fim do recuo
+const FINAL = new THREE.Vector3(70, 28, DC0);         // um pouco fora do eixo: ja se veem arcos, nao um tunel
+const TERRA = FINAL.clone().add(new THREE.Vector3(0, -1.035, 0));   // a Terra logo abaixo: o horizonte largo
+// cada versao: a distancia atras da estrela (mais funda = mais antiga), o tamanho, o deslocamento, o raio do anel
+const D = [], W = [], OFF = [], K = [];
+for (let i = 0; i < N; i++) {
+  const idade = (N - 1 - i) / (N - 1);                // 0 = hoje, 1 = a mais antiga
+  const d = 300 + idade * 3400, b = R * (1.32 + 1.9 * idade);
+  D.push(d); K.push(b * b * (1 / d + 1 / DC0));       // k que faz o anel desta versao ter raio b, olhando do eixo
+  W.push(b * (1 + d / DC0) * .3);
+  const ang = i * 2.39996, o = .3 * W[i];
+  OFF.push(new THREE.Vector2(Math.cos(ang) * o, Math.sin(ang) * o));
+}
+
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const dpr = Math.min(devicePixelRatio, 1.5); renderer.setPixelRatio(dpr); renderer.autoClear = false;
+const FOV = 50, TAN = Math.tan(FOV * Math.PI / 360);
+const camera = new THREE.PerspectiveCamera(FOV, 1, .002, 20000);
+const scene = new THREE.Scene();
+
+const RUIDO = /* glsl */`
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;} vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);} vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){ const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx); vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g;
+  vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy); vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy; i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx; vec4 j=p-49.0*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y); vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0)); vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3))); p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+  vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+  return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3))); }
+float fbm(vec3 p, int o){ float f=0.,a=.5; for(int i=0;i<6;i++){ if(i>=o) break; f+=a*snoise(p); p*=2.03; a*=.5; } return f; }`;
+
+// ---------- o ceu inteiro num passe so: a estrela, a dobra, as versoes e o fundo, tudo pela mesma conta
+const U = {
+  uRes: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uRotCam: { value: new THREE.Matrix3() },
+  uTan: { value: TAN }, uAsp: { value: 1 }, uT: { value: 0 }, uAtlas: { value: texAtlas }, uR: { value: R },
+  uD: { value: D }, uW: { value: W }, uK: { value: K }, uOff: { value: OFF }, uGiro: { value: 0 },
+};
+const ceu = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: U, depthWrite: false, depthTest: false,
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: RUIDO + /* glsl */`
+    uniform vec2 uRes; uniform vec3 uCam; uniform mat3 uRotCam; uniform float uTan, uAsp, uT, uR, uGiro;
+    uniform sampler2D uAtlas; uniform float uD[${N}], uW[${N}], uK[${N}]; uniform vec2 uOff[${N}];
+    const int NV = ${N};
+    float h31(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    vec3 cosmos(vec3 d, float px){
+      // estrelas com cor real (muitas brancas e amarelas, poucas azuis e vermelhas) e um veu de nebulosa bem fraco
+      vec3 col = vec3(.0196, .027, .051);
+      float neb = fbm(d * 2.2, 4), neb2 = fbm(d * 5.3 + 3., 3);
+      col += mix(vec3(.72,.36,.45), vec3(.18,.55,.6), smoothstep(-.2, .4, neb2)) * smoothstep(.05, .7, neb) * .045;
+      for (int l = 0; l < 2; l++) {
+        float esc = l == 0 ? 260. : 90.;
+        vec3 p = d * esc, c = floor(p); float h = h31(c);
+        float lim = l == 0 ? .955 : .985;
+        if (h > lim) {
+          vec3 sp = c + .25 + .5 * vec3(h31(c + 1.7), h31(c + 3.1), h31(c + 5.3));
+          float r = length(p - sp) / (px * esc * 1.2);
+          float b = exp(-r * r) * (h - lim) / (1. - lim) * (l == 0 ? 1.1 : 2.2);
+          float t = h31(c + 9.);
+          vec3 tint = t < .1 ? vec3(.65,.75,1.) : t < .25 ? vec3(.82,.88,1.) : t < .6 ? vec3(1.,.97,.93) : t < .85 ? vec3(1.,.88,.72) : vec3(1.,.7,.5);
+          col += tint * b;
+        }
+      }
+      return col;
+    }
+    vec3 estrela(vec3 n, float mu){
+      float t = uT;
+      float grande = fbm(n * 6. + vec3(0., t * .02, t * .015), 4);
+      float gran = fbm(n * 48. + vec3(t * .05, 0., -t * .04), 4);
+      float fino = fbm(n * 140. - t * .08, 2);
+      vec3 AZUL = vec3(.048,.159,.638), CLARO = vec3(.624,.745,1.);
+      vec3 sup = mix(AZUL * 3., CLARO * 2.2, .55 + .35 * grande);
+      sup *= .82 + .28 * gran + .08 * fino;
+      sup *= .35 + .65 * pow(mu, .45);
+      return 1. - exp(-sup * 1.25);
+    }
+    // amostra a versao i no ponto do plano dela; devolve cor e se acertou
+    vec4 versao(int i, vec2 xy){
+      float c = cos(uGiro), s = sin(uGiro);
+      vec2 off = mat2(c, s, -s, c) * uOff[i];
+      vec2 l = (xy - off) / uW[i];
+      vec2 uv = vec2(l.x + .5, l.y / .75 + .5);
+      if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return vec4(0.);
+      float col = mod(float(i), 2.), row = floor(float(i) / 2.);
+      vec2 a = vec2((col + uv.x) / 2., 1. - (row + 1. - uv.y) / 5.);
+      return vec4(texture2D(uAtlas, a).rgb, 1.);
+    }
+    void main(){
+      vec2 ndc = gl_FragCoord.xy / uRes * 2. - 1.;
+      vec3 d = normalize(uRotCam * vec3(ndc.x * uTan * uAsp, ndc.y * uTan, -1.));
+      float px = 2. * uTan / uRes.y;                       // tamanho de um pixel, em radianos
+      vec3 C = uCam;
+      float t = dot(-C, d);
+      vec3 P = C + d * t; float b = length(P);
+      vec3 col;
+      if (t > 0. && b < uR) {
+        float s = t - sqrt(uR * uR - b * b); vec3 n = normalize(C + d * s);
+        col = estrela(n, max(dot(n, -d), 0.));
+      } else if (t <= 0.) {
+        col = cosmos(d, px);
+      } else {
+        vec3 bd = P / b;
+        // a dobra respira devagar: o espaco nao e parado
+        float resp = 1. + .025 * sin(uT * .5) + .012 * sin(uT * 1.3 + b * .02);
+        // as versoes, de hoje (mais perto) para a mais antiga. O escuro de cada print e transparente: a versao flutua
+        // no espaco e deixa ver as de tras e as estrelas; o que tem luz (texto, telas, paginas) fica.
+        vec3 acc = vec3(0.); float aa = 0.;
+        float perto = smoothstep(uR * 3.6, uR * 1.02, b);
+        for (int i = NV - 1; i >= 0; i--) {
+          float k = uK[i] * resp;
+          vec3 di = normalize(d - bd * (k / b));
+          if (di.z >= 0.) continue;
+          float s = (-uD[i] - P.z) / di.z; if (s <= 0.) continue;
+          vec4 v = versao(i, (P + di * s).xy);
+          if (v.a <= 0.) continue;
+          // sem separar as cores: perto da dobra maxima ate um desvio minimo vira chuvisco verde nas letras
+          vec3 c = v.rgb;
+          float al = max(smoothstep(.05, .32, dot(v.rgb, vec3(.299,.587,.114))), .1);
+          acc += c * al * (1. - aa); aa += al * (1. - aa);
+          if (aa > .97) break;
+        }
+        // perto da estrela a imagem ganha a luz dela (a lente concentra luz)
+        acc = acc * (.92 + .5 * perto) + vec3(.35,.5,1.) * perto * perto * .12 * aa;
+        vec3 dbg = normalize(d - bd * (uK[NV / 2] * resp / b));
+        col = acc + cosmos(dbg, px) * (1. - aa);
+        // o ar azul da estrela, curvado junto: um fio, nao um halo
+        col += vec3(.3,.45,1.) * exp(-(b - uR) / (uR * .035)) * .35;
+      }
+      gl_FragColor = vec4(col, 1.);
+    }`,
+}));
+ceu.frustumCulled = false;
+const cenaCeu = new THREE.Scene(), camCeu = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); cenaCeu.add(ceu);
+
+// ---------- a Terra: o horizonte embaixo; o ar dela acende contra a luz da estrela
+const texTerra = new THREE.TextureLoader().load(window.TERRA_LUZES); texTerra.colorSpace = THREE.SRGBColorSpace;
+const terra = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), new THREE.ShaderMaterial({
+  uniforms: { uLuz: { value: texTerra } },
+  vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vNv; varying vec3 vV;
+    void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vNv = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform sampler2D uLuz; varying vec2 vUv; varying vec3 vN; varying vec3 vNv; varying vec3 vV;
+    void main(){
+      float mu = max(dot(vNv, vV), 0.); vec3 luz = texture2D(uLuz, vUv).rgb;
+      float lado = max(dot(vN, vec3(0., 0., -1.)), 0.);                 // o lado virado para a estrela
+      vec3 cor = vec3(.004, .007, .014) + luz * luz * vec3(1., .78, .5) * 1.1;
+      cor += vec3(.04, .07, .16) * pow(lado, 3.) * .5;                   // um fio de dia azulado na borda
+      cor += vec3(.3, .55, 1.) * pow(1. - mu, 6.) * (.15 + 1.4 * pow(lado, 2.));
+      gl_FragColor = vec4(cor, 1.); }`,
+}));
+terra.position.copy(TERRA); terra.rotation.set(-.8, -.75, 0); scene.add(terra);
+
+// ---------- poeira perto da camera: e ela que mostra que voce esta andando
+const NPO = 2500, CAIXA = 6;
+const poeira = (() => {
+  const p = new Float32Array(NPO * 3); for (let i = 0; i < NPO * 3; i++) p[i] = Math.random() * CAIXA;
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const m = new THREE.Points(gg, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uCam: U.uCam, uVel: { value: 0 } },
+    vertexShader: `uniform vec3 uCam; uniform float uVel; varying float vA;
+      void main(){ vec3 p = uCam + mod(position - uCam, ${CAIXA}.) - ${CAIXA / 2}.; vec4 mv = modelViewMatrix * vec4(p, 1.);
+        gl_Position = projectionMatrix * mv; float dd = -mv.z; gl_PointSize = clamp(2.2 / dd, .8, 3.);
+        vA = smoothstep(${CAIXA / 2}., .4, dd) * (.12 + .6 * uVel); }`,
+    fragmentShader: `varying float vA; void main(){ vec2 c = gl_PointCoord - .5; if (dot(c,c) > .25) discard; gl_FragColor = vec4(vec3(.75,.8,.9) * vA, 1.); }`,
+  }));
+  m.frustumCulled = false; scene.add(m); return m;
+})();
+
+// ---------- mover-se
+const pos = new THREE.Vector3(), vel = new THREE.Vector3(), teclas = new Set();
+let yaw = 0, pitch = .02, mx = q.has('mx') ? +q.get('mx') : 0, my = q.has('my') ? +q.get('my') : 0, cmx = mx, cmy = my;
+let voando = false, agarrado = false, ultimoX = 0;
+
+let intro = (CAM_FIXA || q.has('sem-intro')) ? 1 : 0;
+pos.copy(intro ? FINAL : FINAL.clone().normalize().multiplyScalar(R * 1.12));
+if (intro && !CAM_FIXA) { const o = FINAL.clone().negate().normalize(); yaw = Math.atan2(-o.x, -o.z); pitch = Math.asin(o.y); }
+if (CAM_FIXA) { pos.set(...CAM_FIXA); const o = new THREE.Vector3(...(OLHA_FIXA || [0, 0, 0])).sub(pos).normalize(); yaw = Math.atan2(-o.x, -o.z); pitch = Math.asin(o.y); }
+const direcao = (yw, pt, a = new THREE.Vector3()) => a.set(-Math.sin(yw) * Math.cos(pt), Math.sin(pt), -Math.cos(yw) * Math.cos(pt));
+
+const raio = new THREE.Raycaster(), ndc = new THREE.Vector2(), esfera = new THREE.Sphere(new THREE.Vector3(), R);
+const naEstrela = (e) => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); raio.setFromCamera(ndc, camera); return raio.ray.intersectsSphere(esfera); };
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ultimoX = e.clientX; if (naEstrela(e)) { agarrado = true; canvas.className = 'agarrado'; } else voando = true; });
+addEventListener('pointermove', (e) => {
+  if (agarrado) { U.uGiro.value += (e.clientX - ultimoX) * .004; ultimoX = e.clientX; return; }
+  mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1;
+  canvas.className = naEstrela(e) ? 'mao' : '';
+});
+const solta = () => { voando = false; agarrado = false; canvas.className = ''; };
+canvas.addEventListener('pointerup', solta); canvas.addEventListener('pointercancel', solta);
+addEventListener('keydown', (e) => { if (/^(Key[WASD]|Arrow|Shift)/.test(e.code)) teclas.add(e.code); });
+addEventListener('keyup', (e) => teclas.delete(e.code)); addEventListener('blur', () => teclas.clear());
+
+function tamanho() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  U.uRes.value.set(innerWidth * dpr, innerHeight * dpr); U.uAsp.value = camera.aspect; }
+addEventListener('resize', tamanho); tamanho();
+
+// ---------- quadro
+const dir = new THREE.Vector3(), lado = new THREE.Vector3(), cima = new THREE.Vector3(), alvo = new THREE.Vector3(), tmp = new THREE.Vector3(), cabeca = new THREE.Vector3();
+let antes = performance.now() / 1000;
+function quadro() {
+  const agora = performance.now() / 1000, dt = Math.min(agora - antes, .05); antes = agora; U.uT.value += dt;
+
+  // o recuo: da superficie da estrela ate o horizonte da Terra, sem corte (distancia em escala exponencial)
+  if (intro < 1) {
+    intro = Math.min(1, intro + dt / (CALMO ? .01 : 9)); const e = intro < .5 ? 4 * intro ** 3 : 1 - Math.pow(-2 * intro + 2, 3) / 2;
+    pos.copy(FINAL).normalize().multiplyScalar(R * 1.12 * Math.pow(FINAL.length() / (R * 1.12), e)); const o = pos.clone().negate().normalize(); yaw = Math.atan2(-o.x, -o.z); pitch = Math.asin(o.y);
+    if (voando || teclas.size) intro = 1;
+  }
+
+  // a cabeca segue o mouse devagar: olha um pouco e se desloca um pouco (e isso que desliza os arcos)
+  const k = 1 - Math.exp(-dt * (CALMO ? 12 : 2.2)); cmx += (mx - cmx) * k; cmy += (my - cmy) * k;
+  const fixo = !!CAM_FIXA;
+  const offY = fixo ? 0 : -cmx * .22, offP = fixo ? 0 : -cmy * .15;
+  direcao(yaw + offY, THREE.MathUtils.clamp(pitch + offP, -1.4, 1.4), dir);
+  lado.crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(); cima.crossVectors(lado, dir).normalize();
+  if (voando && !agarrado) { yaw += offY * dt * 1.2; pitch = THREE.MathUtils.clamp(pitch + offP * dt * 1.2, -1.3, 1.3); }
+
+  // andar: acelera aos poucos (nave, nao teletransporte); chegar perto da estrela leva tempo
+  const vmax = 70 * (teclas.has('ShiftLeft') || teclas.has('ShiftRight') ? 5 : 1);
+  alvo.set(0, 0, 0);
+  if (voando && !agarrado) alvo.addScaledVector(dir, vmax);
+  if (teclas.has('KeyW') || teclas.has('ArrowUp')) alvo.addScaledVector(dir, vmax);
+  if (teclas.has('KeyS') || teclas.has('ArrowDown')) alvo.addScaledVector(dir, -vmax);
+  if (teclas.has('KeyA') || teclas.has('ArrowLeft')) alvo.addScaledVector(lado, -vmax);
+  if (teclas.has('KeyD') || teclas.has('ArrowRight')) alvo.addScaledVector(lado, vmax);
+  // perto da Terra, a nave fica mansa (senao o horizonte passa como um borrao)
+  const pertoTerra = THREE.MathUtils.clamp((pos.distanceTo(TERRA) - 1) / 3, .02, 1);
+  alvo.multiplyScalar(pertoTerra);
+  vel.lerp(alvo, 1 - Math.exp(-dt * .9)); pos.addScaledVector(vel, dt);
+  for (const [c, rr] of [[TERRA, 1.004], [new THREE.Vector3(), R * 1.01]]) { tmp.copy(pos).sub(c); if (tmp.length() < rr) pos.copy(c).addScaledVector(tmp.normalize(), rr); }
+  poeira.material.uniforms.uVel.value = Math.min(vel.length() / 40, 1);
+
+  cabeca.copy(pos);
+  if (!fixo) cabeca.addScaledVector(lado, cmx * 24).addScaledVector(cima, -cmy * 12);
+  camera.position.copy(cabeca); camera.lookAt(tmp.copy(cabeca).add(dir)); camera.updateMatrixWorld();
+  U.uCam.value.copy(cabeca); U.uRotCam.value.setFromMatrix4(camera.matrixWorld);
+
+  renderer.clear(); renderer.render(cenaCeu, camCeu); renderer.render(scene, camera);
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

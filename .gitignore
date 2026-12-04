@@ -1,0 +1,42 @@
+# dependencias e build
+node_modules/
+dist/
+.astro/
+
+# segredos: nunca versionar
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# perfis do Chrome sem janela criados por scripts/captura*.mjs
+referencias/**/perfil*/
+
+# sistema
+.DS_Store
+Thumbs.db
+
+# modelos e texturas baixados do Poly Haven (refazer: python -I scripts/quarto/baixar-polyhaven.py)
+blender/quarto/polyhaven/
+
+# a luz assada em float (intermediária; refazer com blender/quarto/assar.py)
+blender/quarto/*.exr
+
+# os quadros renderizados do filme da abertura (intermediários: a página usa o vídeo feito deles, em
+# public/ativos/filme/; refazer com blender/filme/renderizar.py) e a cena gerada
+blender/filme/quadros/
+blender/filme/*.blend
+blender/filme/*.blend1
+
+# (2026-12-03, Guilherme: o repositório privado leva o site, sem as referências) ficam só no PC:
+referencias/
+creative_process.txt
+Astro.rar
+# configurações locais do Claude Code (permissões deste PC)
+.claude/settings.local.json
+# as cenas do Blender (geradas pelos scripts de blender/; 28 MB cada) e as cópias de segurança delas
+blender/quarto/*.blend
+*.blend1
+# trechos de conversa exportados do Claude Code (como o creative_process.txt: ficam só no PC)
+*-this-session-is-being-continued-*.txt

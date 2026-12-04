@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | observatório (esboço 14)</title>
+<!-- Esboco 14: o LUGAR da galeria, em bloco tosco (formas simples, sem acabamento).
+     Chegada: a pessoa estava olhando uma estrela por uma ocular; a camera recua e ela esta dentro da cupula.
+     Sala: redonda; arrastar gira a cupula e traz outro telescopio. Cada telescopio e um projeto; o ultimo e vazio.
+     Ocular: a imagem chega embacada e lavada de luz. Focar (roda do mouse ou arrastar) tira uma camada generica
+     por vez e mostra o que ela significava, ate sobrar o que so aquele projeto tem.
+     ?vista=sala|ocular  ?k=0|1|2  ?foco=0..1  ?print esconde os botoes.
+     Textos: rascunho de agente a partir do que o Gabriel descreveu. Ele escreve a versao final. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070D; }
+  body { font-family: "Jost", sans-serif; color: #E6E1D6; touch-action: none; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  .marca { position: fixed; top: 28px; left: 32px; margin: 0; font-size: 14px; letter-spacing: .32em; z-index: 6; }
+  /* a ocular: um circulo de imagem no escuro */
+  #ocular { position: fixed; inset: 0; z-index: 3; background: #010204; opacity: 0; pointer-events: none; transition: opacity .9s; display: grid; place-items: center; }
+  #ocular.vis { opacity: 1; pointer-events: auto; }
+  #lente { width: min(78vh, 62vw); aspect-ratio: 1; border-radius: 50%; overflow: hidden; position: relative; box-shadow: 0 0 0 2px #1b2130, 0 0 80px rgba(62,111,209,.12); transition: transform 1.6s cubic-bezier(.22,1,.36,1); }
+  #lente canvas { width: 100%; height: 100%; display: block; }
+  #ocular.recua #lente { transform: scale(.06); }
+  #painel { position: fixed; z-index: 5; left: 32px; top: 22vh; width: min(360px, 30vw); opacity: 0; transition: opacity .6s; pointer-events: none; }
+  #painel.vis { opacity: 1; }
+  #painel h2 { margin: 0 0 6px; font-weight: 400; font-size: 14px; letter-spacing: .08em; color: #7D838C; }
+  #painel h3 { margin: 0 0 12px; font-weight: 300; font-size: clamp(22px, 2.4vw, 32px); line-height: 1.2; }
+  #painel p { margin: 0 0 10px; font-size: 18px; line-height: 1.55; }
+  #painel .saiu { color: #7D838C; font-size: 15px; }
+  #painel a { pointer-events: auto; display: inline-block; margin-top: 10px; background: #F0A04B; color: #05070D; text-decoration: none; padding: 12px 22px; border-radius: 9999px; font-weight: 500; }
+  #painel a[hidden] { display: none; }
+  #foco { position: fixed; z-index: 5; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(420px, 70vw); opacity: 0; transition: opacity .6s; }
+  #foco.vis { opacity: 1; }
+  #foco input { width: 100%; accent-color: #E6E1D6; }
+  #foco label { display: block; text-align: center; font: 400 12px/1.6 system-ui, sans-serif; color: #7D838C; }
+  .nav { position: fixed; z-index: 6; left: 32px; bottom: 28px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .nav button, .nav a { background: none; border: 0; padding: 8px 0; color: #E6E1D6; font: 400 15px/1 "Jost", sans-serif; letter-spacing: .04em; cursor: pointer; text-decoration: none; border-bottom: 1px solid #3a3f4a; }
+  .nav span { font: 400 12px/1.3 system-ui, sans-serif; color: #7D838C; }
+  .nav button:focus-visible, .nav a:focus-visible, #painel a:focus-visible, #foco input:focus-visible { outline: 2px solid #F0A04B; outline-offset: 3px; }
+  #nome { position: fixed; z-index: 2; left: 50%; top: 16vh; transform: translateX(-50%); margin: 0; font-weight: 300; font-size: clamp(22px, 2.6vw, 34px); text-align: center; transition: opacity .5s; text-shadow: 0 0 16px #05070D; }
+  @media (max-width: 720px) { .marca, .nav { left: 16px; } #lente { width: 84vw; } #painel { left: 16px; right: 16px; top: auto; bottom: 150px; width: auto; text-shadow: 0 0 12px #010204, 0 0 4px #010204; } #painel p { font-size: 16px; } #ocular { place-items: start center; padding-top: 12vh; } }
+  @media (prefers-reduced-motion: reduce) { #lente, #ocular, #painel { transition-duration: .01s; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<p class="marca">ASTROS</p>
+<main>
+  <h1 style="position:absolute;left:-9999px">Observatório da Astros: os projetos vistos pelo telescópio</h1>
+  <p id="nome" aria-live="polite"></p>
+  <div id="ocular" aria-hidden="true"><div id="lente"><canvas id="img" width="900" height="900"></canvas></div></div>
+  <section id="painel" aria-live="polite"><h2 id="pProj"></h2><h3 id="pTit"></h3><p class="saiu" id="pSaiu"></p><p id="pTxt"></p><a id="pBotao" href="#" hidden>Conversar com a Astros</a></section>
+  <div id="foco"><input id="anel" type="range" min="0" max="1000" value="0" aria-label="Foco do telescópio"><label for="anel">Foco: gire a roda do mouse ou arraste</label></div>
+</main>
+<nav class="nav" id="nav" aria-label="Para onde ir">
+  <button type="button" id="bOlhar">Olhar pelo telescópio</button>
+  <button type="button" id="bSala" hidden>Voltar para a sala</button>
+  <a href="11-planeta.html?v=1">Voltar para a Terra</a>
+  <span id="dica"></span>
+</nav>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ================= conteudo: troque aqui =================
+// camadas: o que sai a cada etapa de foco (o habito generico) e o que isso significava.
+const TELESCOPIOS = [
+  { nome: 'Desenrolando', sub: 'Curso de oratória para o ensino médio', fio: true,
+    forma: [[-0.62, 0.1], [-0.28, -0.2], [0.02, 0.18], [0.32, 0.03], [0.68, 0.03]],
+    camadas: [
+      { saiu: 'Saiu o brutalismo de sempre.', txt: 'A primeira versão tinha a forma da moda e nada do curso.' },
+      { saiu: 'Saíram as oito formas soltas.', txt: 'Uma por encontro, eram decoração. Ficou um fio só, em oito estados.' },
+      { saiu: 'Saiu a espiral no lugar da letra.', txt: 'Ninguém a lia como letra. A espiral virou o D, e o microfone virou o O.' },
+    ],
+    fim: { tit: 'Em foco', txt: 'Um fio que começa enrolado e termina reto, do primeiro ao oitavo encontro.' } },
+  { nome: 'Astros', sub: 'O site que você acabou de atravessar', fio: false,
+    forma: [[-0.62, -0.2], [-0.22, 0.14], [0.22, 0.17], [0.64, -0.16]],
+    camadas: [
+      { saiu: 'Saiu o site de agência.', txt: 'Título, dois botões, serviços em caixas, contador de clientes.' },
+      { saiu: 'Saiu o filme de cinco atos.', txt: 'As cenas eram bonitas e não diziam nada.' },
+      { saiu: 'Saíram as frases que descreviam a imagem.', txt: 'A imagem carrega a metáfora. O texto diz a coisa em si.' },
+    ],
+    fim: { tit: 'Em foco', txt: 'Uma abertura que mostra o problema antes de dizer uma palavra sobre nós.' } },
+  { nome: 'Sem nome', sub: 'Este telescópio ainda não tem para onde apontar', fio: false, vazio: true, forma: [],
+    camadas: [{ saiu: 'Aqui ainda não há o que tirar.', txt: 'O espaço está vazio.' }],
+    fim: { tit: 'O que faz a sua empresa ser única?', txt: 'Damos forma a isso: um site que só poderia ser seu.', botao: true } },
+];
+
+const q = new URLSearchParams(location.search);
+const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const salto = q.has('vista') || reduz;
+if (q.has('print')) document.getElementById('nav').style.display = 'none';
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, u) => a + (b - a) * u;
+const suave = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+function sorteio(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rad = g => g * Math.PI / 180;
+
+// ================= a sala (blocos) =================
+const cv = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+const cena = new THREE.Scene(); cena.background = new THREE.Color(0x05070D);
+const cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.05, 300);
+cena.add(new THREE.HemisphereLight(0x9db4ff, 0x05070D, 0.55));
+const luzFenda = new THREE.DirectionalLight(0xcfe0ff, 1.1); luzFenda.position.set(0, 9, -7); cena.add(luzFenda);
+
+// cupula com a fenda aberta para o ceu (fixa; quem gira e o piso com os telescopios)
+cena.add(new THREE.Mesh(new THREE.SphereGeometry(12, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({ side: THREE.BackSide,
+  vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `varying vec3 vP; void main(){ vec3 p = normalize(vP); float az = atan(p.x, -p.z);
+    if (abs(az) < .2 && p.y > .1) discard;                                    // a fenda
+    float nerv = smoothstep(.985, 1., abs(sin(az * 12.)));                     // nervuras da cupula
+    vec3 c = mix(vec3(.035, .045, .07), vec3(.07, .09, .13), p.y) + nerv * .03;
+    c += smoothstep(.26, .2, abs(az)) * step(.1, p.y) * vec3(.05, .07, .12);  // borda da fenda pega luz
+    gl_FragColor = vec4(c * .4, 1.);                                          // cupula escura: so a fenda traz luz
+    #include <colorspace_fragment>
+  }` })));
+{ const r = sorteio(7), N = 1600, pos = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const u = r(), a = r() * 6.2832, s = Math.sqrt(1 - u * u); pos[i * 3] = 90 * s * Math.cos(a); pos[i * 3 + 1] = 90 * u + 2; pos[i * 3 + 2] = 90 * s * Math.sin(a); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cena.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1.8, sizeAttenuation: false }))); }
+
+const sala = new THREE.Group(); cena.add(sala);
+const metal = new THREE.MeshStandardMaterial({ color: 0x2a3140, metalness: .85, roughness: .32 }), latao = new THREE.MeshStandardMaterial({ color: 0x8a6a3a, metalness: .9, roughness: .3 });
+const piso = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: 0x0b0e15, metalness: .6, roughness: .45 })); piso.rotation.x = -Math.PI / 2; sala.add(piso);
+const anelPiso = new THREE.Mesh(new THREE.RingGeometry(6.3, 6.42, 96), new THREE.MeshBasicMaterial({ color: 0x1f2636 })); anelPiso.rotation.x = -Math.PI / 2; anelPiso.position.y = .01; sala.add(anelPiso);
+const PASSO = Math.PI * 2 / TELESCOPIOS.length;
+TELESCOPIOS.forEach((t, i) => {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.55, .75, 1.5, 24), metal); base.position.set(0, .75, -5.2); g.add(base);
+  const garfo = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, .5), metal); garfo.position.set(0, 2.0, -5.2); g.add(garfo);
+  const tubo = new THREE.Mesh(new THREE.CylinderGeometry(.5, .58, 6.2, 32), metal); tubo.rotation.x = -rad(40); tubo.position.set(0, 3.5, -6.0); g.add(tubo);
+  [-2.6, -.4, 2.2].forEach(y => { const a = new THREE.Mesh(new THREE.TorusGeometry(.6, .05, 8, 32), latao); a.rotation.x = Math.PI / 2 - rad(40); a.position.set(0, 3.5 + y * Math.cos(rad(40)), -6.0 - y * Math.sin(rad(40))); g.add(a); });
+  const oc = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, .7, 16), latao); oc.rotation.x = rad(62); oc.position.set(0, 1.62, -3.95); g.add(oc);
+  g.rotation.y = i * PASSO; sala.add(g); t.grupo = g;
+});
+
+// ================= a ocular (2D) =================
+const img = document.getElementById('img'), c2 = img.getContext('2d'), T = 900;
+const rs = sorteio(1972), estrelas = Array.from({ length: 260 }, () => ({ x: rs(), y: rs(), s: .6 + rs() * 1.6, b: .3 + .7 * rs() }));
+const ruido = Array.from({ length: 90 }, (_, i) => ({ x: .12 + rs() * .76, y: .12 + rs() * .76, r: 6 + rs() * 22, camada: i % 3, q: rs() < .8 }));
+function fioDe(t) {                                  // a linha da constelacao em coordenadas da lente
+  const p = t.forma.map(([x, y]) => [T / 2 + x * T * .5, T / 2 - y * T * .5]); if (!p.length) return [];
+  const out = [];
+  if (t.fio) for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 4.5, rr = (.02 + .16 * (1 - i / 60)) * T * .5; out.push([p[0][0] + Math.cos(a) * rr, p[0][1] - Math.sin(a) * rr]); }
+  p.forEach(v => out.push(v)); return out;
+}
+function desenhar(t, foco, chegada) {
+  c2.filter = 'none'; c2.fillStyle = '#04060B'; c2.fillRect(0, 0, T, T);
+  const n = t.camadas.length, etapa = Math.min(n, Math.floor(foco * n + 1e-6));           // quantas camadas ja sairam
+  c2.filter = `blur(${((1 - foco) * 9).toFixed(1)}px)`;
+  estrelas.forEach(e => { c2.globalAlpha = e.b * (.35 + .65 * foco); c2.fillStyle = '#E6E1D6'; c2.fillRect(e.x * T, e.y * T, e.s, e.s); });
+  if (chegada) {                                                                           // a estrela do fim da parte 1
+    const g = c2.createRadialGradient(T / 2, T / 2, 0, T / 2, T / 2, T * .42); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.12, 'rgba(207,224,255,.95)'); g.addColorStop(.35, 'rgba(62,111,209,.5)'); g.addColorStop(1, 'rgba(62,111,209,0)');
+    c2.globalAlpha = 1; c2.fillStyle = g; c2.fillRect(0, 0, T, T);
+  } else {
+    const linha = fioDe(t), pontos = t.forma.map(([x, y]) => [T / 2 + x * T * .5, T / 2 - y * T * .5]);
+    if (linha.length) { c2.globalAlpha = suave(.55, 1, foco) * .8; c2.strokeStyle = '#CFE0FF'; c2.lineWidth = 1.6; c2.beginPath(); linha.forEach((v, i) => i ? c2.lineTo(v[0], v[1]) : c2.moveTo(v[0], v[1])); c2.stroke(); }
+    pontos.forEach(v => { const g = c2.createRadialGradient(v[0], v[1], 0, v[0], v[1], 26); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(207,224,255,.8)'); g.addColorStop(1, 'rgba(62,111,209,0)'); c2.globalAlpha = .5 + .5 * foco; c2.fillStyle = g; c2.fillRect(v[0] - 26, v[1] - 26, 52, 52); });
+    // o ruido: as luzes genericas, que saem uma camada por vez
+    ruido.forEach(r => { const some = suave(r.camada / n, (r.camada + .85) / n, foco); if (some >= 1 || t.vazio) return; const g = c2.createRadialGradient(r.x * T, r.y * T, 0, r.x * T, r.y * T, r.r * 2.4); g.addColorStop(0, r.q ? 'rgba(255,211,160,.95)' : 'rgba(243,241,255,.9)'); g.addColorStop(1, 'rgba(255,190,130,0)'); c2.globalAlpha = 1 - some; c2.fillStyle = g; c2.fillRect(r.x * T - r.r * 2.4, r.y * T - r.r * 2.4, r.r * 4.8, r.r * 4.8); });
+    const cl = c2.createRadialGradient(T / 2, T * 1.05, 0, T / 2, T * 1.05, T * 1.1); cl.addColorStop(0, 'rgba(255,186,120,.55)'); cl.addColorStop(1, 'rgba(120,104,116,.12)');
+    c2.globalAlpha = t.vazio ? 0 : Math.pow(1 - foco, 1.3); c2.fillStyle = cl; c2.fillRect(0, 0, T, T);
+  }
+  c2.globalAlpha = 1; c2.filter = 'none'; return etapa;
+}
+
+// ================= estado =================
+let vista = q.get('vista') || 'chegada', k = +(q.get('k') || 0), foco = q.has('foco') ? +q.get('foco') : 0, alvoFoco = foco;
+let rot = -k * PASSO, alvoRot = rot, aprox = vista === 'ocular' ? 1 : 0, mostrado = '';
+const ocular = document.getElementById('ocular'), painel = document.getElementById('painel'), nome = document.getElementById('nome'), dica = document.getElementById('dica');
+const pProj = document.getElementById('pProj'), pTit = document.getElementById('pTit'), pSaiu = document.getElementById('pSaiu'), pTxt = document.getElementById('pTxt'), pBotao = document.getElementById('pBotao');
+const bOlhar = document.getElementById('bOlhar'), bSala = document.getElementById('bSala'), anel = document.getElementById('anel'), caixaFoco = document.getElementById('foco');
+const olhar = () => { vista = 'ocular'; foco = alvoFoco = 0; }, voltar = () => { vista = 'sala'; };
+bOlhar.addEventListener('click', olhar); bSala.addEventListener('click', voltar);
+anel.addEventListener('input', () => { alvoFoco = anel.value / 1000; });
+addEventListener('wheel', e => { if (vista === 'ocular') alvoFoco = clamp(alvoFoco + e.deltaY * .0006); else if (vista === 'sala' && Math.abs(e.deltaY) > 30) girar(Math.sign(e.deltaY)); }, { passive: true });
+let ultimoGiro = 0; function girar(d) { const agora = performance.now(); if (agora - ultimoGiro < 500) return; ultimoGiro = agora; k = (k + d + TELESCOPIOS.length) % TELESCOPIOS.length; alvoRot -= d * PASSO; }
+addEventListener('keydown', e => { if (e.key === 'Escape') voltar(); if (vista === 'sala') { if (e.key === 'ArrowRight') girar(1); if (e.key === 'ArrowLeft') girar(-1); if (e.key === 'Enter') olhar(); } else if (vista === 'ocular') { if (e.key === 'ArrowUp' || e.key === 'ArrowRight') alvoFoco = clamp(alvoFoco + .08); if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') alvoFoco = clamp(alvoFoco - .08); } });
+let arr = null, andou = 0;
+addEventListener('pointerdown', e => { if (e.target.closest('.nav, #foco, #painel a')) return; arr = e.clientX; andou = 0; });
+addEventListener('pointermove', e => { if (arr === null) return; const dx = e.clientX - arr; arr = e.clientX; andou += dx; if (vista === 'ocular') alvoFoco = clamp(alvoFoco + dx * .0016); else if (vista === 'sala') alvoRot += dx * .004; });
+addEventListener('pointerup', () => { if (arr !== null && vista === 'sala') { const n = TELESCOPIOS.length, i = Math.round(-alvoRot / PASSO); alvoRot = -i * PASSO; k = ((i % n) + n) % n; } arr = null; });
+
+// chegada: a estrela na ocular, depois a camera recua para dentro da cupula
+if (vista === 'chegada') { ocular.classList.add('vis'); desenhar(TELESCOPIOS[0], 1, true); setTimeout(() => { ocular.classList.add('recua'); setTimeout(() => { vista = 'sala'; ocular.classList.remove('recua'); }, salto ? 0 : 1500); }, salto ? 0 : 1400); }
+
+function medir() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); } medir(); addEventListener('resize', medir);
+let antes = performance.now();
+function quadro(agora) {
+  const dt = Math.min(.05, (agora - antes) / 1000); antes = agora; const v = salto ? 1 : Math.min(1, dt * 3);
+  rot += (alvoRot - rot) * v; sala.rotation.y = rot; aprox += ((vista === 'ocular' ? 1 : 0) - aprox) * v; foco += (alvoFoco - foco) * (salto ? 1 : Math.min(1, dt * 5));
+  cam.position.set(0, 1.7, lerp(.6, -3.2, aprox)); cam.fov = lerp(58, 32, aprox); cam.updateProjectionMatrix(); cam.lookAt(0, lerp(2.9, 1.9, aprox), -5);
+  renderer.render(cena, cam);
+  const t = TELESCOPIOS[k], naOcular = vista === 'ocular';
+  if (vista !== 'chegada') ocular.classList.toggle('vis', naOcular && aprox > .6);
+  let chave = vista;
+  if (naOcular) { const etapa = desenhar(t, foco, false), n = t.camadas.length, pronto = foco > .985; chave = k + ':' + (pronto ? 'fim' : etapa);
+    if (chave !== mostrado) { pProj.textContent = t.nome; if (pronto) { pTit.textContent = t.fim.tit; pSaiu.textContent = ''; pTxt.textContent = t.fim.txt; pBotao.hidden = !t.fim.botao; }
+      else if (etapa === 0) { pTit.textContent = t.sub; pSaiu.textContent = ''; pTxt.textContent = t.vazio ? '' : 'Fora de foco, é mais um entre tantos.'; pBotao.hidden = true; }
+      else { const c = t.camadas[Math.min(etapa, n) - 1]; pTit.textContent = c.saiu; pSaiu.textContent = ''; pTxt.textContent = c.txt; pBotao.hidden = true; } }
+    anel.value = Math.round(foco * 1000); }
+  mostrado = chave;
+  painel.classList.toggle('vis', naOcular && aprox > .7); caixaFoco.classList.toggle('vis', naOcular && aprox > .7);
+  nome.style.opacity = vista === 'sala' ? 1 : 0; nome.textContent = t.nome === 'Sem nome' ? 'Um telescópio sem nome' : t.nome;
+  bOlhar.hidden = vista !== 'sala'; bSala.hidden = !naOcular;
+  dica.textContent = vista === 'sala' ? 'Arraste para girar a cúpula.' : naOcular ? 'Gire o foco até a imagem limpar.' : '';
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

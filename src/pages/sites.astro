@@ -1,0 +1,55 @@
+---
+// Os sites e a transicao ate a Terra (design/briefs/sites-e-transicao.md): do site generico ate as luzes vistas de cima.
+// O desenho mora em src/sites/. A pagina nasce parada (marca, link e a frase em texto sobre o escuro); so quando o
+// WebGL assume (html.sites-viva) entram o site generico em HTML e a tela de desenho.
+import Base from '../layouts/Base.astro';
+import '../sites/sites.css';
+import { CONTATO, FRASE_SITES, LINK_CONVERSA, MARCA } from '../textos/sites';
+---
+
+<Base titulo="Astros" descricao="Astros é um estúdio de websites.">
+  <Fragment slot="cabeca">
+    <!-- pagina de conferencia do trecho: nao e para aparecer em busca -->
+    <meta name="robots" content="noindex" />
+  </Fragment>
+
+  <canvas class="sites-tela" id="sites-tela" aria-hidden="true"></canvas>
+
+  <!-- O site que abre (o 01, de contabilidade): a MESMA imagem que vira o azulejo da origem na parede, no tamanho fixo do
+       quadro (1440x900; 390x780 no celular), para a troca para o 3D cair no mesmo pixel. E cenario: fora da leitura de tela. -->
+  <div class="sites-site" id="sites-site" aria-hidden="true" inert>
+    <picture>
+      <source media="(max-width: 720px)" srcset="/ativos/sites/site-01-cel.webp" />
+      <img src="/ativos/sites/site-01-pc.webp" alt="" width="1440" height="900" decoding="async" />
+    </picture>
+  </div>
+
+  <header class="sites-topo">
+    <h1 class="sites-marca"><img src="/marca/astros-logotipo.svg" alt={MARCA} width="81" height="17" decoding="async" /></h1>
+    <a class="sites-atalho" href={LINK_CONVERSA} target="_blank" rel="noopener">{CONTATO.rotulo}</a>
+  </header>
+
+  <main class="sites-palco">
+    <p class="sites-frase" id="sites-frase">{FRASE_SITES}</p>
+  </main>
+
+  <!-- A altura da pagina e o curso do gesto: rolar adianta o filme. -->
+  <div class="sites-rolagem" aria-hidden="true"></div>
+</Base>
+
+<script>
+  import { iniciarSites } from '../sites/iniciar';
+
+  const raiz = document.documentElement;
+  // o desenho assume aqui; se falhar (sem WebGL, erro de textura), a pagina volta a ser a frase em texto
+  raiz.classList.add('sites-viva');
+  iniciarSites({
+    tela: document.getElementById('sites-tela') as HTMLCanvasElement,
+    site: document.getElementById('sites-site') as HTMLElement,
+    frase: document.getElementById('sites-frase') as HTMLElement,
+    topo: document.querySelector('.sites-topo') as HTMLElement,
+  }).catch((erro) => {
+    console.warn('Astros: o desenho dos sites nao iniciou; a pagina fica com a frase em texto.', erro);
+    raiz.classList.remove('sites-viva', 'sites-pronta');
+  });
+</script>

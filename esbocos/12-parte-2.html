@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | parte 2 (esboço 12)</title>
+<!-- Esboco 12: a parte 2, depois da estrela. HTML e CSS simples, sem 3D, de proposito: a pergunta e
+     "o texto e o espacamento funcionam?", nao "fica bonito". Textos vem de design/parte-2.md.
+     ?print esconde a barra   ?y=0.35 rola a pagina ate essa fracao da altura (para print) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: #05070D; }
+  body { margin: 0; background: #05070D; color: #E6E1D6; font-family: "Jost", sans-serif; font-size: 18px; line-height: 1.6; font-weight: 400; overflow-x: hidden; }
+  img { max-width: 100%; height: auto; display: block; }
+  :focus-visible { outline: 2px solid #F0A04B; outline-offset: 4px; }
+
+  .barra { position: fixed; top: 12px; right: 12px; z-index: 10; font-size: 13px; font-weight: 500; letter-spacing: .08em; }
+  .barra a { color: #7D838C; text-decoration: none; padding: 6px 10px; }
+  .barra a:hover { color: #E6E1D6; }
+  .print .barra { display: none; }
+
+  .miolo { width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+  .frase { font-size: clamp(28px, 4vw, 40px); line-height: 1.3; font-weight: 300; margin: 0; max-width: 24ch; }
+
+  /* estrela: sobe e encolhe com a rolagem (var --p de 0 a 1, posta por script) */
+  .abertura { position: relative; height: 260vh; }
+  .abertura .palco { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  .estrela { position: absolute; left: 50%; top: 50%; width: 120vmax; height: 120vmax; margin: -60vmax 0 0 -60vmax; border-radius: 50%;
+    background: radial-gradient(circle, #CFE0FF 0, #CFE0FF 14%, #3E6FD1 30%, rgba(62,111,209,.35) 46%, rgba(5,7,13,0) 68%);
+    transform: translateY(calc(var(--p, 0) * -42vh)) scale(calc(1 - var(--p, 0) * .985)); }
+  .abertura .texto { position: absolute; left: 0; right: 0; bottom: 14vh; }
+
+  /* frases: cada uma com 250vh, texto preso no meio da tela */
+  .ato { height: 250vh; position: relative; }
+  .ato .preso { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; }
+  .respiro { height: 90vh; }
+
+  /* portfolio */
+  .portfolio { padding: 20vh 0 10vh; }
+  .portfolio > .miolo > h2 { font-size: clamp(32px, 5vw, 56px); font-weight: 300; line-height: 1.15; margin: 0 0 12vh; max-width: 18ch; letter-spacing: .02em; }
+  .colunas { display: grid; grid-template-columns: 1fr; gap: 12vh; }
+  @media (min-width: 900px) { .colunas { grid-template-columns: 2fr 1fr; gap: 64px; align-items: start; } }
+  .projeto h3 { font-size: clamp(26px, 3vw, 34px); font-weight: 300; line-height: 1.25; margin: 0 0 32px; max-width: 24ch; }
+  .unico { font-size: 22px; line-height: 1.45; margin: 0 0 32px; max-width: 40ch; }
+  .comum { max-width: 60ch; margin: 0 0 16px; color: #7D838C; }
+  .comum + img { margin-bottom: 64px; border: 1px solid #1a2030; }
+  .troca { display: grid; grid-template-columns: 1fr; gap: 16px; margin: 0 0 64px; }
+  .troca img { border: 1px solid #1a2030; }
+  @media (min-width: 900px) { .principal .troca { grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; } }
+  .troca dl { margin: 0; }
+  .troca dt { font-size: 13px; font-weight: 500; letter-spacing: .08em; color: #7D838C; margin-top: 16px; }
+  .troca dt:first-child { margin-top: 0; }
+  .troca dd { margin: 0; max-width: 40ch; }
+  .troca dd.virou { color: #E6E1D6; font-size: 20px; }
+  .troca dd.era { color: #7D838C; }
+  .lado img { margin-bottom: 32px; border: 1px solid #1a2030; }
+  .vazio { margin-top: 12vh; border-top: 1px solid #1a2030; padding-top: 32px; }
+  .vazio p { margin: 0; font-size: 22px; font-weight: 300; }
+
+  /* equipe e venda */
+  .equipe { padding: 10vh 0; }
+  .pendente { border: 1px dashed #7D838C; padding: 32px 16px; max-width: 640px; }
+  .pendente p { margin: 0; font: 500 13px/1.5 ui-monospace, Consolas, monospace; letter-spacing: .04em; color: #7D838C; }
+  .venda { padding: 25vh 0 30vh; }
+  .venda .frase { margin-bottom: 48px; max-width: 20ch; }
+  .botao { display: inline-block; background: #F0A04B; color: #05070D; border-radius: 9999px; padding: 14px 32px; font-size: 18px; font-weight: 500; text-decoration: none; }
+  .botao:hover { background: #f4b370; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .estrela { transform: translateY(-30vh) scale(.12); }
+  }
+</style>
+</head>
+<body>
+<nav class="barra" aria-label="Esboço"><a href="11-planeta.html?v=1">Parte 1 (esboço 11)</a></nav>
+
+<main>
+  <section class="abertura" id="abertura">
+    <div class="palco">
+      <div class="estrela" aria-hidden="true"></div>
+      <div class="texto"><div class="miolo"><h1 class="frase" style="color:#E6E1D6;max-width:28ch">Como as estrelas, um bom site não pede para ser visto: é procurado.</h1></div></div>
+    </div>
+  </section>
+
+  <div class="respiro" aria-hidden="true"></div>
+
+  <section class="ato"><div class="preso"><div class="miolo"><p class="frase">O que faz a sua empresa ser única?</p></div></div></section>
+  <div class="respiro" aria-hidden="true"></div>
+  <section class="ato"><div class="preso"><div class="miolo"><p class="frase">Damos forma a isso: um site que só poderia ser seu.</p></div></div></section>
+  <div class="respiro" aria-hidden="true"></div>
+
+  <section class="portfolio">
+    <div class="miolo">
+      <h2>Como chegamos a um site assim.</h2>
+      <div class="colunas">
+
+        <article class="projeto principal">
+          <h3>Astros. O site que você acabou de atravessar.</h3>
+          <p class="unico">Uma abertura que mostra o problema antes de dizer uma palavra sobre nós.</p>
+          <p class="comum">O caminho comum era o site de agência: título, dois botões, serviços em caixas, contador de clientes. É o site que abre esta página.</p>
+          <img src="ativos/parte-2/generico.png" width="1440" height="900" loading="lazy" alt="Site genérico de agência: título &quot;Potencialize seu negócio com um site profissional&quot;, dois botões azuis, três caixas de serviço e o contador &quot;+500 clientes satisfeitos&quot;.">
+
+          <div class="troca">
+            <dl>
+              <dt>era</dt><dd class="era">Um filme de cinco atos no espaço.</dd>
+              <dt>virou</dt><dd class="virou">Uma história só.</dd>
+              <dt>por quê</dt><dd>As cenas eram bonitas e não diziam nada. Saiu tudo o que não tinha função.</dd>
+            </dl>
+            <img src="ativos/parte-2/filme07.png" width="1440" height="900" loading="lazy" alt="Quadro do filme antigo de cinco atos: uma esfera azul e branca no espaço escuro, com a frase &quot;Todo site começa como uma estrela&quot;.">
+          </div>
+
+          <div class="troca">
+            <dl>
+              <dt>era</dt><dd class="era">Uma entrada que passava em dois segundos.</dd>
+              <dt>virou</dt><dd class="virou">O recuo da câmera.</dd>
+              <dt>por quê</dt><dd>Só de longe se vê que todos os sites são o mesmo.</dd>
+            </dl>
+            <img src="ativos/parte-2/esboco11-parede-com-frase.png" loading="lazy" alt="A câmera recuada mostra uma parede de muitos sites iguais, com uma frase sobre eles.">
+          </div>
+
+          <div class="troca">
+            <dl>
+              <dt>era</dt><dd class="era">Um clarão de poste desenhado.</dd>
+              <dt>virou</dt><dd class="virou">A Terra à noite.</dd>
+              <dt>por quê</dt><dd>As luzes são as cidades de verdade. O problema deixa de ser figura e vira fotografia.</dd>
+            </dl>
+            <img src="ativos/parte-2/esboco11-terra-lavada.png" loading="lazy" alt="A Terra vista da órbita à noite, com as luzes das cidades acesas.">
+          </div>
+
+          <div class="troca">
+            <dl>
+              <dt>era</dt><dd class="era">Frases que descreviam a imagem.</dd>
+              <dt>virou</dt><dd class="virou">Frases que dizem a coisa em si.</dd>
+              <dt>por quê</dt><dd>A imagem carrega a metáfora. O texto fala de sites e de empresas.</dd>
+            </dl>
+            <img src="ativos/parte-2/esboco11-frase-2.png" loading="lazy" alt="O planeta Terra com uma frase sobre sites e empresas escrita ao lado.">
+          </div>
+        </article>
+
+        <div>
+          <article class="projeto lado">
+            <h3>Desenrolando. Curso de oratória para o ensino médio.</h3>
+            <p class="unico">Um fio que começa enrolado e termina reto, do primeiro ao oitavo encontro.</p>
+            <img src="ativos/parte-2/desenrolando.png" loading="lazy" alt="Primeira tela do site do Desenrolando, no ar.">
+
+            <div class="troca">
+              <dl>
+                <dt>era</dt><dd class="era">Oito formas soltas, uma por encontro.</dd>
+                <dt>virou</dt><dd class="virou">Um único fio em oito estados.</dd>
+                <dt>por quê</dt><dd>Oito formas eram decoração. Um fio conta o caminho do curso.</dd>
+              </dl>
+            </div>
+            <div class="troca">
+              <dl>
+                <dt>era</dt><dd class="era">Uma espiral no lugar da letra O.</dd>
+                <dt>virou</dt><dd class="virou">A espiral é o D, e o microfone é o O.</dd>
+                <dt>por quê</dt><dd>Ninguém lia a espiral como letra.</dd>
+              </dl>
+            </div>
+            <div class="troca">
+              <dl>
+                <dt>era</dt><dd class="era">A paleta quente de sempre.</dd>
+                <dt>virou</dt><dd class="virou">Tinta azulada, papel e laranja.</dd>
+                <dt>por quê</dt><dd>A outra já era de todo mundo.</dd>
+              </dl>
+            </div>
+          </article>
+          <div class="vazio"><p>O próximo espaço está vazio.</p></div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="equipe">
+    <div class="miolo"><div class="pendente"><p>Falta: nomes, papéis e fotos da equipe.</p></div></div>
+  </section>
+
+  <section class="venda">
+    <div class="miolo">
+      <p class="frase">O próximo site desta página pode ser o seu.</p>
+      <a class="botao" href="#">Conversar com a Astros</a>
+    </div>
+  </section>
+</main>
+
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.has('print')) document.documentElement.classList.add('print');
+    document.body.classList.toggle('print', q.has('print'));
+    var ab = document.getElementById('abertura');
+    var parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function atualiza() {
+      var p = Math.min(1, Math.max(0, scrollY / (ab.offsetHeight - innerHeight)));
+      ab.style.setProperty('--p', p.toFixed(4));
+    }
+    if (!parado) { addEventListener('scroll', atualiza, { passive: true }); addEventListener('resize', atualiza); atualiza(); }
+    // ?ir=.ato&n=1&dy=900 rola ate o 2o elemento do seletor, mais dy pixels (para print)
+    if (q.get('ir')) {
+      addEventListener('load', function () { setTimeout(function () {
+        var el = document.querySelectorAll(q.get('ir'))[+(q.get('n') || 0)];
+        if (el) { scrollTo(0, el.getBoundingClientRect().top + scrollY + (+(q.get('dy') || 0))); atualiza(); }
+      }, 300); });
+    }
+    var y = parseFloat(q.get('y'));
+    if (!isNaN(y)) {
+      var vai = function () { scrollTo(0, y * (document.documentElement.scrollHeight - innerHeight)); atualiza(); };
+      addEventListener('load', function () { setTimeout(vai, 300); });
+    }
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | do site ao planeta (esboço 11)</title>
+<!-- Esboco 11: um recuo so, do site generico ate a Terra a noite vista da orbita.
+     ?v=1  site -> parede de sites -> a parede vira as ruas de uma cidade -> a cidade vira mancha -> planeta
+     ?v=2  site -> parede de sites -> direto para as luzes do planeta
+     Depois, o gesto do visitante: apaga as cidades (a luz de baixo) e as estrelas acendem (a luz de cima);
+     continuando o gesto, a camera fecha numa estrela.
+     ?t=6.5 congela o relogio (print)   ?limpo=0.5 forca o ceu   ?zoom=1 forca o close   ?print esconde os botoes
+     O planeta usa o mapa real das luzes noturnas da Terra (ativos/CREDITOS.md). O resto e tosco de proposito. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070D; }
+  body { font-family: "Jost", sans-serif; color: #E6E1D6; touch-action: none; }
+  #c2d, #gl, #clarao { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #c2d { z-index: 1; } #gl { z-index: 2; opacity: 0; } #clarao { z-index: 3; opacity: 0; pointer-events: none; mix-blend-mode: screen;
+    background: radial-gradient(ellipse 120% 95% at 50% 100%, rgba(255,186,120,.5) 0%, rgba(214,150,112,.3) 38%, rgba(120,104,116,.17) 68%, rgba(70,72,92,.1) 100%); }
+
+  /* o site generico (fonte de sistema e azul padrao, de proposito) */
+  #folha { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: #fff; color: #0f172a;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; transform-origin: 50% 50%; will-change: transform, opacity; }
+  .pg-nav { display: flex; align-items: center; justify-content: space-between; padding: 14px clamp(16px, 4vw, 48px); border-bottom: 1px solid #e5e7eb; }
+  .pg-logo { font-weight: 800; font-size: 18px; color: #2563eb; }
+  .pg-links { display: flex; gap: 22px; font-size: 14px; color: #475569; }
+  .pg-orc { background: #2563eb; color: #fff; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 600; }
+  .pg-hero { text-align: center; padding: clamp(20px, 6vh, 64px) 16px clamp(14px, 3vh, 32px); }
+  .pg-tit { font-size: clamp(26px, 4.4vw, 54px); line-height: 1.1; font-weight: 800; margin: 0 auto; max-width: 16ch; }
+  .pg-sub { font-size: clamp(14px, 1.5vw, 19px); color: #475569; max-width: 52ch; margin: 14px auto 22px; }
+  .pg-bts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .pg-b1, .pg-b2 { border-radius: 8px; padding: 12px 22px; font-weight: 700; font-size: 15px; }
+  .pg-b1 { background: #2563eb; color: #fff; } .pg-b2 { border: 2px solid #2563eb; color: #2563eb; }
+  .pg-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; max-width: 980px; margin: clamp(10px, 3vh, 30px) auto 0; padding: 0 16px; }
+  .pg-card { border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.1); padding: 18px; text-align: center; }
+  .pg-card i { display: block; width: 42px; height: 42px; border-radius: 50%; background: #dbeafe; margin: 0 auto 10px; }
+  .pg-card b { display: block; font-size: 16px; } .pg-card span { font-size: 13px; color: #64748b; }
+  .pg-num { text-align: center; margin-top: clamp(10px, 3vh, 30px); font-size: clamp(20px, 3vw, 34px); font-weight: 800; color: #2563eb; }
+  .pg-num small { display: block; font-size: 13px; font-weight: 500; color: #64748b; }
+  @media (max-width: 720px) { .pg-links { display: none; } .pg-cards { grid-template-columns: 1fr; gap: 10px; } .pg-card { padding: 12px; } .pg-card i { display: none; } }
+
+  /* o que e da Astros */
+  main { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  .marca { position: absolute; top: 28px; left: 32px; margin: 0; font-size: 14px; letter-spacing: .32em; opacity: 0; transition: opacity 1.2s; }
+  .frase { position: absolute; left: 32px; right: 32px; top: 16vh; margin: 0; font-weight: 300; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.25; max-width: 16em; }
+  #frase.placa { background: #05070D; padding: 14px 20px; margin-left: -20px; right: auto; text-shadow: none; }  /* sobre a parede clara a frase precisa de fundo */
+  .frase { max-width: 19em; }
+  #frase { opacity: 0; transition: opacity .7s cubic-bezier(.22,1,.36,1); text-shadow: 0 0 26px #05070D, 0 0 10px #05070D, 0 0 3px #05070D; }
+  .vis { opacity: 1 !important; transform: none !important; }
+  .nota { position: absolute; left: 0; right: 0; bottom: 8vh; text-align: center; margin: 0; font: 400 13px/1.4 system-ui, sans-serif; color: #7D838C; opacity: 0; transition: opacity .8s; }
+  @media (max-width: 720px) { .marca { left: 16px; top: 20px; } .frase { left: 16px; right: 16px; top: 13vh; } }
+
+  .ferr { position: fixed; top: 10px; right: 10px; z-index: 9; display: flex; gap: 6px; font: 500 12px/1 system-ui, sans-serif; opacity: .78; }
+  .ferr a { background: rgba(20,24,34,.85); color: #E6E1D6; text-decoration: none; padding: 8px 10px; border-radius: 6px; border: 1px solid #3a3f4a; }
+  .ferr a[aria-current] { background: #E6E1D6; color: #05070D; }
+  .ferr a:focus-visible { outline: 2px solid #F0A04B; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .frase span, .marca, .nota { transition-duration: .01s; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="c2d" aria-hidden="true"></canvas>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="clarao" aria-hidden="true"></div>
+
+<div id="folha" aria-hidden="true" inert>
+  <div class="pg-nav"><span class="pg-logo">SuaAgência</span><span class="pg-links"><span>Início</span><span>Serviços</span><span>Sobre</span><span>Blog</span><span>Contato</span></span><span class="pg-orc">Orçamento grátis</span></div>
+  <div class="pg-hero">
+    <p class="pg-tit">Potencialize seu negócio com um site profissional</p>
+    <p class="pg-sub">Soluções digitais completas e inovadoras para alavancar seus resultados e levar sua empresa ao próximo nível.</p>
+    <div class="pg-bts"><span class="pg-b1">Saiba mais</span><span class="pg-b2">Fale conosco</span></div>
+  </div>
+  <div class="pg-cards">
+    <div class="pg-card"><i></i><b>Sites</b><span>Modernos e responsivos</span></div>
+    <div class="pg-card"><i></i><b>Marketing</b><span>Estratégias que convertem</span></div>
+    <div class="pg-card"><i></i><b>SEO</b><span>Primeira página do Google</span></div>
+  </div>
+  <p class="pg-num">+500 <small>clientes satisfeitos</small></p>
+</div>
+
+<main>
+  <p class="marca" id="marca">ASTROS</p>
+  <p class="frase" id="frase" aria-live="polite"></p>
+  <p class="nota" id="nota">Fim do esboço. Daqui a estrela se abre no primeiro projeto.</p>
+</main>
+
+<nav class="ferr" id="ferr" aria-label="Versões do esboço">
+  <a href="?v=1" data-v="1">1 com cidade</a><a href="?v=2" data-v="2">2 direto</a><a href="" id="rep">Repetir</a>
+</nav>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const q = new URLSearchParams(location.search);
+const V = q.get('v') === '2' ? 2 : 1;
+const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const leve = matchMedia('(pointer: coarse)').matches || innerWidth < 768;
+const num = k => q.has(k) ? parseFloat(q.get(k)) : null;
+const limpoFixo = num('limpo'), zoomFixo = num('zoom'), gFixo = num('g');   // ?g=2.7 forca o quanto de gesto ja foi feito (em alturas de tela)
+
+// relogio (segundos). tB = a parede de sites chegou ao menor tamanho.
+const tA = 1.6, tB = 4.4;
+const T3 = V === 1 ? { ini: 6.0, dur: 3.8, some2d: [6.4, 7.0], entra3d: [6.2, 7.0] }
+                   : { ini: 4.6, dur: 3.6, some2d: [4.9, 5.6], entra3d: [4.7, 5.5] };
+const FIM = T3.ini + T3.dur;
+let tFixo = num('t'); if (reduz && tFixo === null) tFixo = FIM;
+
+const ferr = document.getElementById('ferr');
+if (q.has('print')) ferr.style.display = 'none';
+ferr.querySelectorAll('[data-v]').forEach(a => { if (+a.dataset.v === V) a.setAttribute('aria-current', 'true'); });
+document.getElementById('rep').href = '?v=' + V;
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, u) => a + (b - a) * u;
+const suave = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+const vaivem = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+function sorteio(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+const folha = document.getElementById('folha'), c2 = document.getElementById('c2d'), ctx = c2.getContext('2d');
+const cvGL = document.getElementById('gl'), clarao = document.getElementById('clarao');
+const marca = document.getElementById('marca'), frase = document.getElementById('frase'), nota = document.getElementById('nota');
+let W = innerWidth, H = innerHeight;
+const PR = Math.min(devicePixelRatio || 1, leve ? 1.25 : 1.5);
+
+// ================= 2D: a parede de sites e (v1) a cidade =================
+function parede(s, pontos, alfa) {                     // milhares de copias do mesmo site
+  if (alfa <= 0) return;
+  const gap = 1.14, cw = W * s, ch = H * s, px = cw * gap, py = ch * gap;
+  const nx = Math.ceil(W / px / 2) + 1, ny = Math.ceil(H / py / 2) + 1;
+  const centroOculto = folha.style.display !== 'none' && parseFloat(folha.style.opacity || 1) > 0.5;
+  ctx.globalAlpha = alfa;
+  for (let iy = -ny; iy <= ny; iy++) for (let ix = -nx; ix <= nx; ix++) {
+    if (centroOculto && ix === 0 && iy === 0) continue;
+    const x = W / 2 + ix * px - cw / 2, y = H / 2 + iy * py - ch / 2;
+    if (pontos > 0.02) {                               // cada site encolhe ate virar um ponto de luz quente
+      const lado = Math.max(1.5, lerp(cw, cw * 0.3, pontos)), alt = Math.max(1.5, lerp(ch, cw * 0.3, pontos));
+      ctx.fillStyle = `rgb(255,${Math.round(lerp(248, 208, pontos))},${Math.round(lerp(252, 150, pontos))})`;
+      ctx.fillRect(x + cw / 2 - lado / 2, y + ch / 2 - alt / 2, lado, alt); continue;
+    }
+    ctx.fillStyle = '#f6f8fc'; ctx.fillRect(x, y, cw, ch);
+    if (cw > 46) {                                     // de perto da para ver que e o MESMO site
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(x + cw * .04, y + ch * .035, cw * .1, ch * .03); ctx.fillRect(x + cw * .84, y + ch * .025, cw * .12, ch * .05);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(x + cw * .27, y + ch * .17, cw * .46, ch * .05); ctx.fillRect(x + cw * .32, y + ch * .235, cw * .36, ch * .05);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(x + cw * .3, y + ch * .32, cw * .4, ch * .02);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(x + cw * .38, y + ch * .39, cw * .11, ch * .05); ctx.fillRect(x + cw * .51, y + ch * .39, cw * .11, ch * .05);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(x + cw * .18, y + ch * .53, cw * .2, ch * .16); ctx.fillRect(x + cw * .4, y + ch * .53, cw * .2, ch * .16); ctx.fillRect(x + cw * .62, y + ch * .53, cw * .2, ch * .16);
+    } else if (cw > 18) { ctx.fillStyle = '#2563eb'; ctx.fillRect(x + cw * .38, y + ch * .39, cw * .24, ch * .06); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// v1: o mapa de uma cidade vista de cima. Cada pixel e um poste; a grade das ruas e a mesma grade dos sites.
+const MN = 768, mapa = document.createElement('canvas'), aceso = new Float32Array(MN * MN);
+if (V === 1) {
+  mapa.width = mapa.height = MN;
+  const r = sorteio(2026), mc = mapa.getContext('2d'), img = mc.createImageData(MN, MN);
+  const ruido = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
+  const ondula = (x, y) => Math.sin(x * .031) * Math.cos(y * .027) * .5 + Math.sin(x * .011 + y * .017) * .5;
+  const vilas = []; for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = 150 + r() * 220; vilas.push([MN / 2 + Math.cos(a) * d, MN / 2 + Math.sin(a) * d, 5 + r() * 24]); }
+  for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) {
+    const d = Math.hypot(x - MN / 2, y - MN / 2) + ondula(x, y) * 46;
+    let p = 1 - suave(96, 170, d);                                   // o miolo e cheio: e a parede de sites inteira
+    for (const v of vilas) p = Math.max(p, 1 - suave(v[2] * .5, v[2], Math.hypot(x - v[0], y - v[1])));
+    let on = ruido(x, y) < p ? 1 : 0;
+    if (!on) for (const v of vilas) {                                // estradas ligando as vilas ao centro
+      const vx = v[0] - MN / 2, vy = v[1] - MN / 2, L = Math.hypot(vx, vy), t = ((x - MN / 2) * vx + (y - MN / 2) * vy) / (L * L);
+      if (t > 0 && t < 1 && Math.abs((x - MN / 2) * vy - (y - MN / 2) * vx) / L < .6 && ruido(y, x) < .55) { on = .7; break; }
+    }
+    const avenida = (x % 9 === 0 || y % 9 === 0) ? 1 : .55, b = on * avenida * (.7 + .3 * ruido(x + 7, y + 3));
+    aceso[y * MN + x] = b; const k = (y * MN + x) * 4;
+    img.data[k] = 255; img.data[k + 1] = 208; img.data[k + 2] = 150; img.data[k + 3] = Math.round(255 * b);
+  }
+  mc.putImageData(img, 0, 0);
+}
+function cidade(p, alfa) {                             // p = pixels de tela por poste
+  if (alfa <= 0) return;
+  ctx.globalAlpha = alfa;
+  if (p < 6) { ctx.imageSmoothingEnabled = true; ctx.drawImage(mapa, W / 2 - MN * p / 2, H / 2 - MN * p / 2, MN * p, MN * p); }
+  else {
+    const nx = Math.ceil(W / p / 2) + 1, ny = Math.ceil(H / p / 2) + 1, lado = Math.max(1.5, p * .3);
+    for (let iy = -ny; iy <= ny; iy++) for (let ix = -nx; ix <= nx; ix++) {
+      const mx = MN / 2 + ix, my = MN / 2 + iy; if (mx < 0 || my < 0 || mx >= MN || my >= MN) continue;
+      const b = aceso[my * MN + mx]; if (b <= 0) continue;
+      ctx.globalAlpha = alfa * b; ctx.fillStyle = b > .8 ? '#FFE9CC' : '#FFD096';
+      ctx.fillRect(W / 2 + ix * p - lado / 2, H / 2 + iy * p - lado / 2, lado, lado);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ================= 3D: a Terra a noite =================
+const renderer = new THREE.WebGLRenderer({ canvas: cvGL, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(PR); renderer.setClearColor(0x05070D, 1);
+const cena = new THREE.Scene(); cena.background = new THREE.Color(0x05070D);   // sem isto o fundo sai cinza com o composer (cor de limpeza codificada duas vezes)
+const FOV = 45, cam = new THREE.PerspectiveCamera(FOV, W / H, 0.01, 300);
+const ll = (lat, lon) => { const phi = (90 - lat) * Math.PI / 180, th = (lon + 180) * Math.PI / 180; return new THREE.Vector3(-Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th)); };
+const Tn = ll(-23.55, -46.63);                          // o recuo parte de cima de Sao Paulo
+const Y = new THREE.Vector3(0, 1, 0), Nt = Y.clone().addScaledVector(Tn, -Y.dot(Tn)).normalize();
+let D0 = 1.42, D1 = 2.4, THETA = 35 * Math.PI / 180, DESVIO = Math.tan(FOV * Math.PI / 360);
+
+const carrega = new THREE.TextureLoader();
+let prontos = 0, pronto3d = false;
+const tex = arq => { const t = carrega.load(arq, () => { prontos++; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const planeta = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 80), new THREE.ShaderMaterial({
+  uniforms: { tNoite: { value: tex(leve ? 'ativos/terra-luzes-2048.png' : 'ativos/terra-luzes-8k.jpg') }, tDia: { value: tex('ativos/terra-dia-2048.jpg') }, uApaga: { value: 0 }, uOnda: { value: new THREE.Vector3(1, 0, 0) }, uTempo: { value: 0 } },
+  vertexShader: `varying vec2 vUv; varying vec3 vNw; varying vec3 vPw;
+    void main(){ vUv = uv; vNw = normalize(mat3(modelMatrix) * normal); vec4 p = modelMatrix * vec4(position, 1.); vPw = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+  fragmentShader: `uniform sampler2D tNoite; uniform sampler2D tDia; uniform float uApaga; uniform float uTempo; uniform vec3 uOnda;
+    varying vec2 vUv; varying vec3 vNw; varying vec3 vPw;
+    void main(){
+      vec3 Vd = normalize(cameraPosition - vPw); float nv = max(dot(vNw, Vd), 0.);
+      float l = max(texture2D(tNoite, vUv).r - .07, 0.) * 1.08;
+      float w = dot(vNw, uOnda) * .5 + .5, lim = uApaga * 1.34 - .32;       // as cidades apagam em onda pelo planeta
+      float on = smoothstep(lim, lim + .1, w);
+      float falha = .55 + .45 * sin(uTempo * 11. + vUv.x * 700. + vUv.y * 300.);
+      on *= mix(falha, 1., smoothstep(lim + .1, lim + .24, w));
+      vec3 cid = pow(l, 1.2) * vec3(1., .72, .4) * 3.4 * on + pow(l, 3.) * vec3(1., .94, .82) * 2.4 * on;
+      vec3 t = texture2D(tDia, vUv).rgb; vec3 terra = vec3(dot(t, vec3(.3, .5, .2))) * vec3(.42, .58, 1.) * .016;
+      vec3 cor = terra * (.35 + .65 * nv) + cid + vec3(.14, .32, .8) * pow(1. - nv, 4.) * .1;
+      gl_FragColor = vec4(cor, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }));
+cena.add(planeta);
+cena.add(new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.ShaderMaterial({   // ar: um fio azul na borda
+  side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  vertexShader: `varying vec3 vNw; varying vec3 vPw; void main(){ vNw = normalize(mat3(modelMatrix) * normal); vec4 p = modelMatrix * vec4(position, 1.); vPw = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+  fragmentShader: `varying vec3 vNw; varying vec3 vPw;
+    void main(){ vec3 Vd = normalize(cameraPosition - vPw); float i = pow(clamp(.5 - dot(vNw, Vd), 0., 1.), 5.);
+      gl_FragColor = vec4(vec3(.26, .5, 1.) * i * .9, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` })));
+
+const NE = leve ? 3500 : 6000, pos = new Float32Array(NE * 3), mag = new Float32Array(NE), re = sorteio(1972);
+for (let i = 0; i < NE; i++) { const u = re() * 2 - 1, a = re() * 6.2832, s = Math.sqrt(1 - u * u); pos[i * 3] = 80 * s * Math.cos(a); pos[i * 3 + 1] = 80 * u; pos[i * 3 + 2] = 80 * s * Math.sin(a); mag[i] = re(); }
+const gEst = new THREE.BufferGeometry(); gEst.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gEst.setAttribute('mag', new THREE.BufferAttribute(mag, 1));
+const estrelas = new THREE.Points(gEst, new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uLimpo: { value: 0 }, uPR: { value: PR }, uTempo: { value: 0 } },
+  vertexShader: `attribute float mag; uniform float uLimpo; uniform float uPR; uniform float uTempo; varying float vA; varying float vM;
+    void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
+      float y = gl_Position.y / gl_Position.w * .5 + .5;                       // as de cima acendem primeiro
+      float local = clamp(uLimpo * 1.35 - .35 * (1. - y), 0., 1.), lim = .992 * (1. - local);
+      vA = smoothstep(lim, lim + .035, mag) * (.3 + .7 * mag) * (.4 + .6 * local) * (.85 + .15 * sin(uTempo * 1.7 + mag * 90.));
+      vM = mag; gl_PointSize = (1.2 + 2.1 * mag * mag) * uPR; }`,
+  fragmentShader: `varying float vA; varying float vM;
+    void main(){ vec2 d = gl_PointCoord - .5; float r = dot(d, d); if (r > .25) discard;
+      vec3 c = mix(vec3(.9, .88, .84), vec3(.81, .88, 1.), step(.9, vM));
+      gl_FragColor = vec4(c, vA * smoothstep(.25, .04, r));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }));
+cena.add(estrelas);
+
+// a estrela do close
+const cs = document.createElement('canvas'); cs.width = cs.height = 128;
+{ const g = cs.getContext('2d'), rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.12, 'rgba(207,224,255,.95)'); rg.addColorStop(.3, 'rgba(62,111,209,.5)'); rg.addColorStop(.6, 'rgba(62,111,209,.1)'); rg.addColorStop(1, 'rgba(62,111,209,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128); }
+const tAlvo = new THREE.CanvasTexture(cs); tAlvo.colorSpace = THREE.SRGBColorSpace;
+const alvoEstrela = new THREE.Sprite(new THREE.SpriteMaterial({ map: tAlvo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+cena.add(alvoEstrela);
+
+let composer = null;
+if (!leve) {
+  composer = new EffectComposer(renderer); composer.setPixelRatio(PR);
+  composer.addPass(new RenderPass(cena, cam));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.4, 0.35, 0.72));
+  composer.addPass(new OutputPass());
+}
+
+const nFim = new THREE.Vector3(), upFim = new THREE.Vector3(), olharFim = new THREE.Vector3(), posEstrela = new THREE.Vector3();
+function base(u, n, up) { const th = THETA * u; n.copy(Tn).multiplyScalar(Math.cos(th)).addScaledVector(Nt, -Math.sin(th)); up.copy(Tn).multiplyScalar(Math.sin(th)).addScaledVector(Nt, Math.cos(th)); }
+function medir() {
+  W = innerWidth; H = innerHeight;
+  c2.width = Math.round(W * PR); c2.height = Math.round(H * PR); ctx.setTransform(PR, 0, 0, PR, 0, 0);
+  renderer.setSize(W, H, false); if (composer) composer.setSize(W, H);
+  cam.aspect = W / H;
+  const tg = Math.tan(FOV * Math.PI / 360), focal = (H / 2) / tg;
+  // computador: meia-lua larga e baixa, que termina nas laterais da tela (pedido do Gabriel). celular: semicirculo.
+  const largo = W > H, flecha = 0.34 * H;
+  const Rpx = largo ? ((W / 2) ** 2 + flecha ** 2) / (2 * flecha) : Math.min(0.56 * H, 0.64 * W);
+  const yTopo = largo ? 0.53 * H : H - Rpx, yc = yTopo + Rpx, alfa = Math.atan(Rpx / focal);
+  THETA = (largo ? 21 : 35) * Math.PI / 180; D0 = largo ? 1.14 : 1.42;
+  D1 = 1 / Math.sin(alfa);
+  DESVIO = largo ? Math.tan(alfa + Math.atan((yTopo - H / 2) / focal)) : tg;
+  // o clarao nasce na borda do planeta e lava o espaco; por cima do planeta ele e fraco
+  clarao.style.background = `radial-gradient(circle at 50% ${yc}px, rgba(255,186,120,.08) 0, rgba(255,186,120,.12) ${Rpx * .9}px, rgba(255,192,130,.5) ${Rpx * 1.03}px, rgba(214,150,112,.3) ${Rpx * 1.5}px, rgba(128,108,116,.22) ${Rpx * 2.3}px, rgba(78,78,98,.15) ${Rpx * 3.4}px)`;                       // distancia em que a Terra vira um semicirculo na base
+  base(1, nFim, upFim); olharFim.copy(upFim).multiplyScalar(D1 * DESVIO);
+  const C = nFim.clone().multiplyScalar(D1), f = olharFim.clone().sub(C).normalize(), dir = upFim.clone().cross(nFim).normalize(), cima = dir.clone().cross(f).normalize();
+  planeta.material.uniforms.uOnda.value.copy(dir);
+  const sx = W > H ? 0.36 : 0.3, sy = W > H ? 0.42 : 0.52;         // onde a estrela do close fica na tela
+  posEstrela.copy(f).addScaledVector(dir, sx * tg * cam.aspect).addScaledVector(cima, sy * tg).normalize().multiplyScalar(60).add(C);
+  alvoEstrela.position.copy(posEstrela);
+}
+medir(); addEventListener('resize', medir);
+
+const n = new THREE.Vector3(), up = new THREE.Vector3(), olhar = new THREE.Vector3();
+function camera(u, z) {
+  base(u, n, up);
+  const D = Math.exp(lerp(Math.log(D0), Math.log(D1), u)), zz = vaivem(z);
+  cam.position.copy(n).multiplyScalar(D); cam.up.copy(up);
+  olhar.copy(up).multiplyScalar(D * DESVIO * Math.pow(u, 1.6)).lerp(posEstrela, zz);
+  cam.fov = lerp(FOV, 13, zz); cam.updateProjectionMatrix(); cam.lookAt(olhar);
+}
+
+// ================= gesto =================
+let acum = 0, limpo = 0, zoom = 0, pronto = false, uY = null, uP = null;
+const gesto = d => { if (pronto) acum += Math.abs(d); };
+addEventListener('wheel', e => gesto(e.deltaY), { passive: true });
+addEventListener('touchstart', e => { uY = e.touches[0].clientY; }, { passive: true });
+addEventListener('touchmove', e => { const y = e.touches[0].clientY; if (uY !== null) gesto((y - uY) * 1.6); uY = y; }, { passive: true });
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; if (uP) gesto(Math.hypot(e.clientX - uP[0], e.clientY - uP[1]) * .25); uP = [e.clientX, e.clientY]; });
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === '1' || k === '2') location.search = '?v=' + k;
+  if (k === 'r') location.search = '?v=' + V;
+  if (k === 'arrowdown' || k === 'pagedown' || k === ' ') gesto(innerHeight * .25);
+});
+
+// ================= as frases: troque aqui =================
+// Registro pedido pelo Gabriel: serio, formal, com autoridade. Sem graca e sem frase de oraculo.
+const FRASES = {
+  // Regra do Gabriel (2026-11-10): a imagem faz a metafora; a frase diz a coisa em si, sobre sites e empresas.
+  // Nenhuma frase cita estrela, luz ou ceu.
+  parede: 'Milhares de sites dizem a mesma coisa.',
+  lavado: 'Num mundo de sites iguais, todos vendendo, não sobra espaço para o que é único.',
+  limpo: 'Mas o que só a sua empresa tem continua lá.',
+  // a UNICA frase que cita estrela: e a ponte entre a metafora e o real (pedido do Gabriel)
+  atras: 'Como as estrelas, um bom site não pede para ser visto: é procurado.',
+  virada: 'O que faz a sua empresa ser única?',
+  oficio: 'Damos forma a isso: um site que só poderia ser seu.',
+};
+let fraseAtual = '';
+function falar(t) {
+  const g = acum / H; let k = '';
+  if (!pronto) k = (t > 3.0 && t < 5.3) ? 'parede' : '';
+  else if (zoom > .55) k = 'oficio';
+  else if (zoom > .02) k = '';
+  else if (g >= 3.1) k = 'virada';
+  else if (g >= 2.3) k = 'atras';
+  else if (limpo > .9) k = 'limpo';
+  else if (limpo < .45) k = 'lavado';
+  if (k === fraseAtual) return;
+  const tinha = frase.textContent !== ''; fraseAtual = k; frase.classList.remove('vis');
+  const por = () => { if (fraseAtual !== k) return; frase.textContent = FRASES[k] || ''; frase.classList.toggle('placa', k === 'parede'); if (k) frase.classList.add('vis'); };
+  (q.has('print') || !tinha) ? por() : setTimeout(por, 650);
+}
+
+// ================= o filme =================
+let tt = 0, antes = performance.now();
+function quadro(agora) {
+  const dt = Math.min(.05, (agora - antes) / 1000); antes = agora;
+  if (!pronto3d && prontos >= 2) { camera(0, 0); composer ? composer.render() : renderer.render(cena, cam); pronto3d = true; }
+  if (tFixo !== null) tt = pronto3d ? tFixo : Math.min(tFixo, tB - .05);
+  else if (pronto3d || tt < tB - .05) tt += dt;                     // se o planeta ainda nao carregou, a parede espera
+  const t = tt;
+
+  // o site e a parede
+  const sMin = 16 / W, s = Math.exp(Math.log(sMin) * vaivem(clamp((t - tA) / (tB - tA))));
+  folha.style.transform = `scale(${s})`;
+  const of = clamp((s - .05) / .06); folha.style.opacity = of; folha.style.display = of <= 0 ? 'none' : '';
+
+  const some2d = 1 - suave(T3.some2d[0], T3.some2d[1], t);
+  ctx.fillStyle = '#05070D'; ctx.fillRect(0, 0, W, H);
+  if (t > tA && some2d > 0) {
+    if (V === 2) { const k = suave(tB, tB + 1.2, t); parede(s * Math.exp(-1.5 * k), k, some2d); }
+    else {
+      const troca = suave(tB, tB + .6, t);                           // os pontos da parede passam a ser postes de rua
+      parede(s * Math.exp(-.4 * troca), suave(tB - .5, tB + .2, t), (1 - troca));
+      cidade(16 * 1.14 * Math.exp(-3.5 * vaivem(clamp((t - tB) / 2.5))), troca * some2d);
+    }
+  }
+
+  // o planeta
+  const entra = suave(T3.entra3d[0], T3.entra3d[1], t), u = vaivem(clamp((t - T3.ini) / T3.dur));
+  pronto = t >= FIM;
+  if (gFixo !== null) acum = gFixo * H;
+  const alvoL = limpoFixo !== null ? limpoFixo : clamp(acum / (H * 1.7));
+  limpo = limpoFixo !== null ? limpoFixo : gFixo !== null ? alvoL : Math.max(limpo, limpo + (alvoL - limpo) * Math.min(1, dt * 2.2));
+  const alvoZ = zoomFixo !== null ? zoomFixo : clamp((acum - H * 4.0) / (H * 1.3));
+  zoom = zoomFixo !== null ? zoomFixo : gFixo !== null ? alvoZ : Math.max(zoom, zoom + (alvoZ - zoom) * Math.min(1, dt * 2.0));
+
+  cvGL.style.opacity = entra;
+  if (entra > 0 && pronto3d) {
+    camera(u, zoom);
+    planeta.material.uniforms.uApaga.value = limpo; planeta.material.uniforms.uTempo.value = t;
+    estrelas.material.uniforms.uLimpo.value = limpo; estrelas.material.uniforms.uTempo.value = t;
+    alvoEstrela.material.opacity = suave(.6, 1, limpo);
+    alvoEstrela.scale.setScalar(1.5 * (1 + 9 * zoom * zoom));
+    composer ? composer.render() : renderer.render(cena, cam);
+  }
+  clarao.style.opacity = suave(.55, 1, u) * Math.pow(1 - limpo, 1.3) * (1 - zoom);
+
+  marca.classList.toggle('vis', pronto);
+  falar(t);
+  nota.style.opacity = zoom > .97 ? 1 : 0;
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

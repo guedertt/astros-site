@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Esboço 23 · a abertura nova</title>
+<!--
+  Esboço da abertura nova (Guilherme, 2026-11-25, VEREDITOS.md): escolha completa/leve -> site falso (transição suave)
+  -> ao clicar ou rolar ele se quebra nas próprias peças -> a frase sobre o preto, com estrelas -> o corredor de sites
+  dos dois lados, a câmera recuando (referencias/abertura-nova/corredor-de-sites-referencia.jpeg) -> a câmera sai pela
+  tela de um computador, num quarto comum à noite iluminado pelo monitor -> sobe pelo teto e aparece a cidade (daí em
+  diante, o site de hoje). Rascunho para julgar olhando: nada aqui é código de produção.
+
+  Abrir com servidor na RAIZ do projeto (as imagens vêm de public/):
+    python -m http.server 4800      e abrir  http://127.0.0.1:4800/esbocos/23-abertura.html
+  ?t=<s> congela num instante (segundos depois da quebra); ?site pula a escolha.
+-->
+<style>
+  @font-face { font-family: Jost; src: url(../public/fontes/jost-latin.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 100%; background: #05070D; color: #E6E1D6; font-family: Jost, system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .escolha { position: fixed; inset: 0; display: grid; place-items: center; transition: opacity .7s ease; z-index: 3; }
+  .escolha.saiu { opacity: 0; pointer-events: none; }
+  .escolha .opcoes { display: flex; gap: 64px; align-items: flex-start; }
+  .escolha button { all: unset; cursor: pointer; display: grid; gap: 10px; max-width: 280px; padding: 8px 4px; }
+  .escolha button:focus-visible { outline: 1px solid #F0A04B; outline-offset: 8px; }
+  .escolha .nome { font-size: 30px; font-weight: 300; letter-spacing: .02em; }
+  .escolha .nome::after { content: ''; display: block; height: 1px; width: 0; background: #E6E1D6; transition: width .5s ease; margin-top: 8px; }
+  .escolha button:hover .nome::after, .escolha button:focus-visible .nome::after { width: 100%; }
+  .escolha .diz { font-size: 15px; color: #7D838C; line-height: 1.5; }
+  .escolha .rec { font-size: 13px; letter-spacing: .08em; color: #F0A04B; }
+  .marca { position: fixed; left: 32px; top: 28px; margin: 0; font-size: 14px; letter-spacing: .32em; z-index: 4; }
+  .frase { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; font-size: 40px; font-weight: 300;
+           text-align: center; opacity: 0; pointer-events: none; z-index: 2; padding: 0 24px; }
+  .preto { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 2; }
+  .nota { position: fixed; right: 24px; bottom: 20px; font-size: 13px; letter-spacing: .08em; color: #7D838C; opacity: 0; transition: opacity 1s; z-index: 4; }
+  @media (prefers-reduced-motion: reduce) { .escolha, .nota { transition: none; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<p class="marca">ASTROS</p>
+<div class="escolha" id="escolha">
+  <div class="opcoes">
+    <button id="completa" type="button">
+      <span class="rec">recomendada para este computador</span>
+      <span class="nome">Experiência completa</span>
+      <span class="diz">Para computador com uma boa placa de vídeo.</span>
+    </button>
+    <button id="leve" type="button">
+      <span class="rec" style="visibility:hidden">.</span>
+      <span class="nome">Versão leve</span>
+      <span class="diz">Para qualquer computador. (No esboço, as duas são iguais.)</span>
+    </button>
+  </div>
+</div>
+<p class="frase" id="frase">Milhares de sites dizem a mesma coisa.</p>
+<div class="preto" id="preto"></div>
+<p class="nota" id="nota">daqui em diante, a cidade de hoje</p>
+
+<script type="module">
+import * as THREE from 'three';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+
+const params = new URLSearchParams(location.search);
+const congelado = params.has('t') ? Number(params.get('t')) : null;
+const tela = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas: tela, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+RectAreaLightUniformsLib.init();
+
+const carregador = new THREE.TextureLoader();
+const tex = (url) => { const t = carregador.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const sitesPc = Array.from({ length: 10 }, (_, i) => tex(`../public/ativos/sites/site-${String(i + 1).padStart(2, '0')}-pc.webp`));
+const sitesCel = Array.from({ length: 10 }, (_, i) => tex(`../public/ativos/sites/site-${String(i + 1).padStart(2, '0')}-cel.webp`));
+
+let W = innerWidth, H = innerHeight, A = W / H;
+const FOV = 40, TG = Math.tan((FOV / 2) * Math.PI / 180);
+const sorte = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();
+const lerp = (a, b, k) => a + (b - a) * k;
+const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// =====================================================================================================================
+// CENA A: o que passa "dentro da tela": o site falso, a quebra, as estrelas e o corredor. Desenhada num alvo que vira a
+// imagem do monitor do quarto. Antes da quarta parede, a câmera do quarto enquadra só a tela: parece a tela inteira.
+const cenaA = new THREE.Scene();
+cenaA.background = new THREE.Color(0x000000);
+const camA = new THREE.PerspectiveCamera(FOV, A, 0.05, 600);
+const DA = 5;                                   // a câmera olha o site a 5 unidades
+camA.position.set(0, 0, DA);
+let alvoA = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
+
+// --- o site falso, em pedaços (as próprias peças do site: cabeçalho, chamada, foto, cards, números)
+const hView = 2 * DA * TG;                       // altura visível no plano do site
+const site = new THREE.Group(); cenaA.add(site);
+const pecas = [];
+function montarSite() {
+  for (const p of pecas) { site.remove(p.malha); p.malha.geometry.dispose(); }
+  pecas.length = 0;
+  // o site (1440x900) cobre a tela inteira
+  let sw = hView * A, sh = sw / 1.6;
+  if (sh < hView) { sh = hView; sw = sh * 1.6; }
+  const blocos = [[0, 0, 1, .09], [0, .09, .55, .62], [.55, .09, 1, .62], [0, .62, .34, .8], [.34, .62, .67, .8], [.67, .62, 1, .8],
+                  [0, .8, .25, 1], [.25, .8, .5, 1], [.5, .8, .75, 1], [.75, .8, 1, 1]];
+  const r = (() => { let s = 11; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();
+  const quebrar = (b, n) => {                    // corta o bloco em pedaços menores (como uma peça que racha)
+    if (n === 0 || (b[2] - b[0]) * (b[3] - b[1]) < .012) return [b];
+    const vert = (b[2] - b[0]) > (b[3] - b[1]) * 1.6 ? true : r() < .5;
+    const k = .3 + .4 * r();
+    if (vert) { const x = lerp(b[0], b[2], k); return [...quebrar([b[0], b[1], x, b[3]], n - 1), ...quebrar([x, b[1], b[2], b[3]], n - 1)]; }
+    const y = lerp(b[1], b[3], k); return [...quebrar([b[0], b[1], b[2], y], n - 1), ...quebrar([b[0], y, b[2], b[3]], n - 1)];
+  };
+  for (const b of blocos) for (const q of quebrar(b, 2)) {
+    const [u0, v0, u1, v1] = q;
+    const g = new THREE.PlaneGeometry((u1 - u0) * sw, (v1 - v0) * sh);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, lerp(u0, u1, uv.getX(i)), 1 - lerp(v0, v1, 1 - uv.getY(i)));
+    const mat = new THREE.MeshBasicMaterial({ map: sitesPc[0], transparent: true, toneMapped: false });
+    const m = new THREE.Mesh(g, mat);
+    const cx = ((u0 + u1) / 2 - .5) * sw, cy = (.5 - (v0 + v1) / 2) * sh;
+    m.position.set(cx, cy, 0);
+    site.add(m);
+    const dir = new THREE.Vector2(cx, cy); if (dir.length() < .01) dir.set(.3, .2); dir.normalize();
+    pecas.push({ malha: m, base: new THREE.Vector3(cx, cy, 0),
+      vel: new THREE.Vector3(dir.x * (2.2 + 3 * r()), dir.y * (2.2 + 3 * r()) + (r() - .5), (r() < .6 ? 1 : -1) * (2 + 5 * r())),
+      giro: new THREE.Vector3((r() - .5) * 5, (r() - .5) * 5, (r() - .5) * 3), atraso: r() * .35 });
+  }
+}
+montarSite();
+
+// --- estrelas (o fundo preto com elementos do universo)
+const estrelas = (() => {
+  const n = 2600, pos = new Float32Array(n * 3), cor = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3(sorte() * 2 - 1, sorte() * 2 - 1, sorte() * 2 - 1).normalize().multiplyScalar(80 + 60 * sorte());
+    pos.set([v.x, v.y, v.z - 20], i * 3);
+    const q = sorte(); cor.set(q > .9 ? [1, .85, .7] : q > .75 ? [.75, .85, 1] : [1, 1, 1], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, depthWrite: false }));
+  cenaA.add(m); return m;
+})();
+
+// --- o corredor: telas dos dois lados, viradas para o meio, do fundo até atrás da câmera
+const corredor = new THREE.Group(); cenaA.add(corredor);
+const telas = [];
+// (como a referencia: paredes cheias de telas, perto, quase de frente para o meio do corredor, umas na frente das outras)
+for (let i = 0; i < 640; i++) {
+  const lado = i % 2 ? 1 : -1;
+  const cel = sorte() < .18;
+  const w = cel ? .45 + .3 * sorte() : .75 + .85 * sorte();
+  const h = cel ? w * 2 : w / 1.6;
+  const mat = new THREE.MeshBasicMaterial({ map: (cel ? sitesCel : sitesPc)[Math.floor(sorte() * 10)], side: THREE.DoubleSide, transparent: true, opacity: 0, toneMapped: false });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.set(lado * (1.25 + 1.1 * sorte()), (sorte() - .5) * 2.7, -170 + 440 * sorte());
+  m.rotation.set((sorte() - .5) * .1, -lado * (.95 + .35 * sorte()), (sorte() - .5) * .06);
+  corredor.add(m); telas.push(m);
+}
+cenaA.fog = new THREE.FogExp2(0x0d0e12, 0.0);
+
+// =====================================================================================================================
+// CENA B: o quarto. Um quarto comum à noite, só com a luz do monitor (resposta 1A). Unidade: metro.
+const cenaB = new THREE.Scene();
+cenaB.background = new THREE.Color(0x020306);
+const camB = new THREE.PerspectiveCamera(FOV, A, 0.01, 4000);
+const pad = (c, r = .85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const caixa = (w, h, d, mat, x, y, z, pai = cenaB) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); pai.add(m); return m; };
+
+// o monitor: a tela mostra a cena A; o centro da tela fica em (0, 1.12, 0), olhando para +z
+const TELA_W = .62;
+let TELA_H = TELA_W / A;
+const telaMat = new THREE.MeshBasicMaterial({ map: alvoA.texture, toneMapped: false });   // o site com as cores dele
+const telaMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), telaMat);
+telaMesh.position.set(0, 1.12, 0); cenaB.add(telaMesh);
+const moldura = caixa(1, 1, .03, pad(0x0b0b0d, .5, .2), 0, 1.12, -.016);
+caixa(.05, .26, .05, pad(0x121214, .4, .4), 0, .9, -.08);
+caixa(.26, .015, .18, pad(0x121214, .4, .4), 0, .76, -.08);
+const luzTela = new THREE.RectAreaLight(0xbcd0ff, 90, TELA_W, TELA_H);
+luzTela.position.set(0, 1.12, .02); luzTela.lookAt(0, 1.12, 2); cenaB.add(luzTela);
+function ajustarTela() {
+  TELA_H = TELA_W / A;
+  telaMesh.scale.set(TELA_W, TELA_H, 1);
+  moldura.scale.set(TELA_W + .03, TELA_H + .03, 1);
+  luzTela.width = TELA_W; luzTela.height = TELA_H;
+}
+ajustarTela();
+// a mesa, o teclado, o mouse, a caneca, a cadeira
+const madeira = pad(0x3a2a1e, .7);
+caixa(1.5, .035, .72, madeira, 0, .75, .12);
+for (const [x, z] of [[-.7, -.2], [.7, -.2], [-.7, .44], [.7, .44]]) caixa(.04, .74, .04, madeira, x, .37, z);
+caixa(.44, .02, .14, pad(0x1c1c1f, .6), 0, .775, .28);
+caixa(.06, .025, .1, pad(0x1c1c1f, .5), .33, .775, .3);
+const caneca = new THREE.Mesh(new THREE.CylinderGeometry(.045, .04, .1, 16), pad(0x8a2f22, .6)); caneca.position.set(-.48, .82, .18); cenaB.add(caneca);
+caixa(.46, .45, .05, pad(0x151517, .9), -.46, .95, .8);     // encosto da cadeira (afastada, de lado: nao tapa a tela)
+caixa(.48, .06, .46, pad(0x151517, .9), -.46, .5, .64);
+// o quarto: chão, paredes, teto, cama, pôster, janela com a noite
+caixa(5, .05, 5, pad(0x2a2119, .8), 0, -.025, 1);
+caixa(5, 2.7, .1, pad(0x4a4d55, .95), 0, 1.35, -.5);         // parede atrás do monitor
+caixa(.1, 2.7, 5, pad(0x464952, .95), -2.2, 1.35, 1);         // parede da esquerda
+caixa(.1, 2.7, 5, pad(0x464952, .95), 2.2, 1.35, 1);          // parede da direita
+caixa(5, .25, 5, pad(0x3c3f47, .95), 0, 2.82, 1);             // o teto (laje)
+caixa(1.2, .45, 2, pad(0x2b3346, .9), 1.5, .23, 1.6);          // a cama
+caixa(1.1, .12, 1.2, pad(0x5d6a8a, .95), 1.5, .5, 1.9);        // a coberta
+caixa(.5, .7, .01, pad(0x6f5a4a, .8), -.95, 1.6, -.44);        // um pôster na parede
+// a janela à esquerda: céu da noite e, lá fora, as luzes da cidade
+const janelaTex = (() => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#05070D'); gr.addColorStop(.7, '#0e1a33'); gr.addColorStop(1, '#2a2016');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 260; i++) { const y = 170 + Math.random() * 86; g.fillStyle = Math.random() < .8 ? 'rgba(255,190,120,.9)' : 'rgba(200,220,255,.9)'; g.fillRect(Math.random() * 256, y, 1.5, 1.5); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const janela = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.1), new THREE.MeshBasicMaterial({ map: janelaTex }));
+janela.position.set(-2.14, 1.55, .9); janela.rotation.y = Math.PI / 2; cenaB.add(janela);
+const luar = new THREE.DirectionalLight(0x7f96d8, 1.1); luar.position.set(-3, 2.5, 1); cenaB.add(luar);
+cenaB.add(new THREE.HemisphereLight(0x2a3558, 0x120e0a, .7));
+
+// --- a casa e a cidade em volta (para quando a câmera sobe pelo teto): esboço simples, depois vira a cidade de hoje
+const cidade = new THREE.Group(); cenaB.add(cidade);
+caixa(5.2, 1.4, 5.2, pad(0x6b3a26, .8), 0, 3.6, 1, cidade).rotation.y = Math.PI / 4 * 0;   // o telhado da casa do quarto
+{
+  const n = 2600, base = new THREE.BoxGeometry(1, 1, 1);
+  const paredes = new THREE.InstancedMesh(base, pad(0x8a8378, .9), n);
+  const telhados = new THREE.InstancedMesh(base, pad(0x5a3020, .85), n);
+  const jan = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffb070, toneMapped: false, side: THREE.DoubleSide }), n);
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(1, 1, 1);
+  let k = 0, kj = 0;
+  for (let gx = -40; gx <= 40 && k < n; gx++) for (let gz = -60; gz <= 12 && k < n; gz++) {
+    const x = gx * 12, z = gz * 20 + 1;
+    if (Math.abs(x) < 7 && Math.abs(z - 1) < 9) continue;           // a casa do quarto
+    if (Math.abs(((x + 96) % 192 + 192) % 192 - 96) < 12) continue;   // avenidas
+    if (sorte() < .15) continue;
+    const w = 7 + 3 * sorte(), h = 2.8 + (sorte() < .1 ? 3 : 0), d = 8 + 2 * sorte();
+    M.compose(new THREE.Vector3(x, h / 2, z), q, e.set(w, h, d)); paredes.setMatrixAt(k, M);
+    M.compose(new THREE.Vector3(x, h + .35, z), q, e.set(w + .6, .7, d + .6)); telhados.setMatrixAt(k, M);
+    if (sorte() < .55) { M.compose(new THREE.Vector3(x - w * .2, 1.5, z + d / 2 + .02), q, e.set(1.1, .9, 1)); jan.setMatrixAt(kj++, M); }
+    k++;
+  }
+  paredes.count = k; telhados.count = k; jan.count = kj;
+  cidade.add(paredes, telhados, jan);
+  // os postes: pontos quentes ao longo das ruas, e a poça de luz no chão
+  const pp = [];
+  for (let gx = -16; gx <= 16; gx++) for (let gz = -60; gz <= 12; gz++) pp.push(gx * 32 + 16, 7.5, gz * 20 + 11);
+  const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));
+  cidade.add(new THREE.Points(gp, new THREE.PointsMaterial({ color: 0xffc07a, size: 3, sizeAttenuation: false, toneMapped: false })));
+  caixa(2000, .02, 2000, pad(0x0d0d0f, .95), 0, -.04, -400, cidade);
+  // de cima, a cidade e vista pelo luar (frio) e pelo brilho quente das ruas, que sobe do chao
+  const brilho = new THREE.DirectionalLight(0xffa868, .5); brilho.position.set(30, 10, -60); cidade.add(brilho);
+}
+
+// =====================================================================================================================
+// O FILME. t = segundos desde a quebra.
+const T = { quebra: 0, estrelas: 1.2, frase: 1.8, corredor: 4.4, fraseSai: 6.2, parede: 13.0, recuado: 17.5, sobe: 19.0, teto: 20.2, cidade: 25.0 };
+const preto = document.getElementById('preto'), frase = document.getElementById('frase'), nota = document.getElementById('nota');
+let fase = congelado !== null ? 'filme' : (params.has('site') ? 'site' : 'escolha');
+let t0 = 0, tSite = performance.now();
+
+function poseA(t) {
+  // a câmera de dentro da tela: parada no site; recua pelo corredor cada vez mais rápido
+  const k = Math.max(0, t - T.corredor);
+  camA.position.set(Math.sin(k * .21) * .15, Math.sin(k * .17) * .08, DA + 1.2 * k * k * .5 + .8 * k);
+  camA.lookAt(camA.position.x * .5, camA.position.y * .5, camA.position.z - 10);
+}
+function poseB(t) {
+  // a câmera do quarto: colada na tela até a quarta parede; recua mostrando o quarto; sobe pelo teto até a cidade
+  const dTela = (TELA_H / 2) / TG;
+  const encaixe = new THREE.Vector3(0, 1.12, dTela);
+  const recuo = new THREE.Vector3(.35, 1.32, 2.15);
+  if (t < T.parede) { camB.position.copy(encaixe); camB.lookAt(0, 1.12, 0); return; }
+  if (t < T.recuado) {
+    const k = suave(T.parede, T.recuado, t);
+    camB.position.lerpVectors(encaixe, recuo, k);
+    camB.lookAt(lerp(0, .1, k), lerp(1.12, 1.0, k), 0);
+    return;
+  }
+  // um instante parado no quarto; depois a subida: o olhar desce para o chão enquanto ela sobe, passa a laje (no
+  // preto) e sai por cima do telhado
+  const k = suave(T.sobe, T.cidade + 3, t);
+  const y = lerp(1.32, 75, k * k);
+  camB.position.set(lerp(.35, 0, k), y, lerp(2.15, 60, k));
+  camB.lookAt(lerp(.1, 0, k), lerp(1.0, -40, k), lerp(0, -120, k));
+}
+
+function quadro(agora) {
+  let t = congelado ?? (fase === 'filme' ? (agora - t0) / 1000 : -1);
+  // o site aparecendo depois da escolha (transição suave: chega um pouco maior e assenta)
+  const chegada = fase === 'escolha' ? 0 : Math.min(1, (agora - tSite) / 1400);
+  const sc = lerp(1.035, 1, chegada * chegada * (3 - 2 * chegada));
+  site.scale.setScalar(sc);
+  // a quebra: um tranco curto (a rachadura), depois as peças fogem da tela girando
+  for (const p of pecas) {
+    const s = Math.max(0, t - p.atraso * .25);
+    const tranco = Math.min(s, .22);
+    const voo = Math.max(0, s - .22);
+    p.malha.position.copy(p.base).addScaledVector(p.vel, tranco * .05 + voo * voo * .9 + voo * .4);
+    p.malha.rotation.set(p.giro.x * voo * voo * .5, p.giro.y * voo * voo * .5, p.giro.z * voo * .6);
+    p.malha.material.opacity = (fase === 'escolha' ? 0 : chegada) * (1 - suave(1.0, 2.0, s));
+  }
+  estrelas.material.opacity = suave(T.estrelas, T.estrelas + 1.4, t) * (1 - suave(T.corredor + .5, T.corredor + 2.5, t) * .55);
+  const co = suave(T.corredor, T.corredor + 1.6, t);
+  for (const m of telas) m.material.opacity = co;
+  cenaA.background.setRGB(.05 * co, .053 * co, .065 * co);
+  cenaA.fog.color.setRGB(.05 * co, .053 * co, .065 * co);
+  cenaA.fog.density = .02 * co;
+  frase.style.opacity = String(suave(T.frase, T.frase + .9, t) * (1 - suave(T.fraseSai, T.fraseSai + .8, t)));
+  poseA(t); poseB(t);
+  // passando pela laje: preto curto
+  preto.style.opacity = String(suave(T.teto - .25, T.teto, t) * (1 - suave(T.teto + .15, T.teto + .55, t)));
+  nota.style.opacity = t > T.cidade ? '1' : '0';
+  // o monitor ilumina o quarto com a cor média do que mostra
+  luzTela.intensity = 90 * (t < T.corredor ? .6 + .4 * (1 - suave(0, 1.5, t)) : .55 + .45 * co);
+  renderer.setRenderTarget(alvoA); renderer.render(cenaA, camA);
+  renderer.setRenderTarget(null); renderer.render(cenaB, camB);
+  if (congelado === null) requestAnimationFrame(quadro);
+}
+
+function medir() {
+  W = innerWidth; H = innerHeight; A = W / H;
+  renderer.setSize(W, H, false);
+  camA.aspect = camB.aspect = A; camA.updateProjectionMatrix(); camB.updateProjectionMatrix();
+  alvoA.setSize(Math.round(W * renderer.getPixelRatio()), Math.round(H * renderer.getPixelRatio()));
+  ajustarTela(); montarSite();
+}
+addEventListener('resize', medir);
+medir();
+
+// a escolha (as duas fazem o mesmo no esboço) e o gatilho da quebra: clicar, rolar ou tecla
+const escolha = document.getElementById('escolha');
+const comecar = () => { escolha.classList.add('saiu'); fase = 'site'; tSite = performance.now(); };
+document.getElementById('completa').onclick = comecar;
+document.getElementById('leve').onclick = comecar;
+if (fase !== 'escolha') { escolha.classList.add('saiu'); tSite = performance.now() - 2000; }
+const quebrar = () => { if (fase === 'site' && performance.now() - tSite > 900) { fase = 'filme'; t0 = performance.now(); } };
+addEventListener('wheel', quebrar, { passive: true });
+addEventListener('pointerdown', (e) => { if (!escolha.contains(e.target)) quebrar(); });
+addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') quebrar(); });
+window.__pronto = new Promise((r) => {
+  THREE.DefaultLoadingManager.onLoad = () => { r(); if (congelado !== null) requestAnimationFrame(quadro); };
+});
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

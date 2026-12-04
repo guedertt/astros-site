@@ -1,0 +1,45 @@
+@import "tailwindcss";
+/* Estilos da pagina (nao sao tokens): ficam em arquivo proprio e usam as variaveis do @theme abaixo. */
+@import "./parte-1.css";
+@import "./galeria.css";
+
+/* Contrato de design da Astros (F3). Fonte unica dos tokens.
+   Mudou algo aqui? Rode de novo o --init-tokens para atualizar design/tokens.json. */
+@theme {
+  /* Cor: 4 de interface + 2 que vivem so dentro do shader da nebulosa */
+  --color-vazio: #05070D;
+  --color-poeira: #E6E1D6;
+  --color-neblina: #7D838C;
+  --color-acrecao: #F0A04B;
+  --color-nebula-rosa: #B85C74;
+  --color-nebula-ion: #2E8C99;
+  /* So no shader da estrela (ato 1): gigante azul */
+  --color-estrela-azul: #3E6FD1;
+  --color-estrela-branca: #CFE0FF;
+
+  /* Tipografia: uma familia so (Jost, revival da Futura) */
+  --font-display: "Jost", sans-serif;
+  --font-sans: "Jost", sans-serif;
+
+  --text-display: clamp(4rem, 9vw, 10rem);
+  --text-ato: 2.5rem;
+  --text-corpo: 1.125rem;
+  --text-legenda: 0.8125rem;
+
+  --font-weight-display: 300;
+  --font-weight-corpo: 400;
+  --font-weight-legenda: 500;
+
+  --tracking-display: 0.04em;
+  --tracking-legenda: 0.08em;
+  --tracking-marca: 0.32em;
+
+  /* Espaco: escala 4/8/16/32/64/128 */
+  --spacing: 0.25rem;
+
+  /* Forma: quase nada tem caixa; o unico botao e pilula */
+  --radius-pilula: 9999px;
+
+  /* Curvas: entrada sempre ease-out */
+  --ease-saida: cubic-bezier(0.22, 1, 0.36, 1);
+}

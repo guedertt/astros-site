@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | o tempo do projeto (esboço 16)</title>
+<!-- Esboco 16: a ideia 1 escolhida pelo Gabriel em 2026-11-11 ("de frente e o site, de lado e o processo"),
+     com o 4D dele: o tempo como um volume de quadros, na forma da "pera do Stephen Hawking" (comeca num ponto
+     arredondado, sem um antes, e alarga com o tempo). Projeto mostrado: a propria Astros.
+     De frente: o site de hoje cobre todas as versoes de tras. Mexer o mouse (ou o celular, nao testado) gira o
+     olhar: o volume aparece de lado, cada camada e uma versao real, e na borda de cada uma esta escrito o que mudou.
+     Quanto mais de lado, mais o espaco curva: o fundo de estrelas entorta em volta da ponta (lente gravitacional)
+     e o fim antigo do volume se dobra.
+     Abre direto do arquivo, sem servidor (camadas em CSS 3D; so o fundo e WebGL, sem imagens).
+     ?y=-1..1 congela o olhar (para print)   ?print esconde a marca do esboco
+     Textos: rascunho de agente. O Gabriel escreve a versao final. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070D; }
+  body { font-family: "Jost", sans-serif; color: #E6E1D6; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #ceu { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #palco { position: fixed; inset: 0; perspective: 1500px; perspective-origin: 50% 50%; overflow: hidden; }
+  #mundo { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+  .camada { position: absolute; transform-style: preserve-3d; }
+  .camada img { display: block; width: 100%; height: 100%; object-fit: cover; outline: 1px solid rgba(230,225,214,.14); backface-visibility: hidden; }
+  /* a borda: um plano perpendicular a camada, que so se le de lado */
+  /* pendurada logo abaixo da camada: as frases contornam o lado de baixo da pera e nao caem sobre as imagens */
+  .borda { position: absolute; top: 100%; backface-visibility: hidden; padding-top: 14px; }
+  .borda.dir { left: 100%; transform-origin: left center; transform: rotateY(90deg); padding-left: 10%; }
+  .borda.esq { right: 100%; transform-origin: right center; transform: rotateY(-90deg); padding-left: 10%; }
+  .borda .data { margin: 0 0 8px; font-weight: 500; font-size: var(--leg); letter-spacing: .08em; color: #9aa0a8; white-space: nowrap; }
+  .borda .mudou { margin: 0; font-weight: 300; font-size: var(--txt); line-height: 1.25; width: var(--larg); }
+  .ponto { position: absolute; border-radius: 50%; background: #CFE0FF; box-shadow: 0 0 6px 1px rgba(207,224,255,.8); }
+  .marca { position: fixed; top: 28px; left: max(32px, 6vw); margin: 0; font-size: 14px; letter-spacing: .32em; z-index: 4; }
+  .esboco { position: fixed; z-index: 5; right: 20px; bottom: 16px; margin: 0; font: 400 12px/1 system-ui, sans-serif; color: #7D838C; }
+  .so-leitor { position: absolute; left: -9999px; }
+  @media (max-width: 720px) { .marca { left: 20px; top: 20px; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="ceu" aria-hidden="true"></canvas>
+<div id="palco" aria-hidden="true"><div id="mundo"></div></div>
+<p class="marca">ASTROS</p>
+<main class="so-leitor">
+  <h1>Astros: como este site foi feito</h1>
+  <ol id="lista"></ol>
+</main>
+<p class="esboco" id="rotulo">esboço 16</p>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- o tempo da Astros. Da mais velha (fundo, a ponta da pera) para a de hoje (frente).
+// Imagens: prints reais das versoes. Textos: rascunho, registro serio, dizem o que mudou.
+const VERSOES = [
+  { data: '16 de outubro', txt: 'Uma conversa sobre um estúdio de sites. Ainda sem imagem.', img: null },
+  { data: '16 de outubro', txt: 'Um filme de cinco atos no espaço. Começava pela imagem, não pelo problema.', img: '../referencias/tempo/e02.png' },
+  { data: '16 de outubro', txt: 'O filme terminava numa colisão de galáxias. Era grandioso e não dizia nada sobre sites.', img: 'ativos/parte-2/filme07.png' },
+  { data: '9 de novembro', txt: 'O site genérico entra. O problema aparece antes de qualquer palavra.', img: '../referencias/tempo/e08.png' },
+  { data: '10 de novembro', txt: 'A câmera recua: o site é um entre milhares iguais.', img: '../referencias/tempo/e10b.png' },
+  { data: '10 de novembro', txt: 'As ruas viram cidade, e a cidade vira a Terra à noite.', img: '../referencias/parte-1/esboco11-terra-lavada.png' },
+  { data: '10 de novembro', txt: 'A segunda parte como página comum. Saiu: não era o mesmo mundo.', img: '../referencias/parte-2/d-port.png' },
+  { data: '10 de novembro', txt: 'Constelações. A pessoa só assistia.', img: '../referencias/parte-2/e13-astros-2.png' },
+  { data: '10 de novembro', txt: 'O observatório. Ficou o gesto de tirar o ruído; saiu a sala pequena.', img: '../referencias/parte-2/e14-sala.png' },
+  { data: '10 de novembro', txt: 'A primeira parte construída de verdade. É o que você acabou de atravessar.', img: '../referencias/parte-1/real-15-ceu-limpo-frase-3-1440.png' },
+];
+const N = VERSOES.length;
+
+const q = new URLSearchParams(location.search);
+const FIXO = q.has('y') ? Math.max(-1, Math.min(1, +q.get('y') || 0)) : null;
+const CALMO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (q.has('print')) document.getElementById('rotulo').hidden = true;
+document.getElementById('lista').innerHTML = VERSOES.map(v => `<li>${v.data}: ${v.txt}</li>`).join('');
+
+// ---------- o volume do tempo (CSS 3D)
+const mundo = document.getElementById('mundo');
+let W, L, PIVO, els = [], ponta;
+// a pera: perto da origem a largura cresce como raiz quadrada (ponta arredondada, sem um "antes"), depois quase reta
+const largura = (t) => 0.035 + 0.965 * Math.sqrt(t);
+function montar() {
+  const vw = innerWidth, vh = innerHeight, retrato = vw < vh;
+  W = retrato ? vw * .86 : Math.min(vw * .66, vh * 1.05);
+  L = W * (retrato ? 3.4 : 2.5);
+  PIVO = L * .3;
+  mundo.innerHTML = ''; els = [];
+  mundo.style.setProperty('--leg', Math.max(11, W * .012) + 'px');
+  mundo.style.setProperty('--txt', Math.max(15, W * .02) + 'px');
+  mundo.style.setProperty('--larg', (L / (N - 1) * .82) + 'px');
+  VERSOES.forEach((v, i) => {
+    const t = i / (N - 1), w = W * largura(t), h = w * .625, z = -(1 - t) * L;
+    const c = document.createElement('div');
+    c.className = 'camada';
+    c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = (-w / 2) + 'px'; c.style.top = (-h / 2) + 'px';
+    const fundo = (L / (N - 1)) * .92;
+    // as mais velhas ficam longe: a letra cresce com a idade para compensar a perspectiva
+    // e alternam a altura, porque a perspectiva junta as do fundo
+    const esc = 1 + .5 * (1 - t), desce = 14 + (i % 2) * W * .16 * (1 - t);
+    const borda = (lado) => `<div class="borda ${lado}" style="width:${fundo}px;padding-top:${desce}px"><p class="data" style="font-size:calc(var(--leg) * ${esc})">${v.data}</p><p class="mudou" style="font-size:calc(var(--txt) * ${esc})">${v.txt}</p></div>`;
+    if (v.img) c.innerHTML = `<img src="${v.img}" alt="" draggable="false" style="filter:brightness(${(.5 + .5 * t).toFixed(2)})">` + borda('dir') + borda('esq');
+    else { c.innerHTML = borda('dir') + borda('esq'); const p = document.createElement('div'); p.className = 'ponto'; const r = Math.max(5, W * .006); p.style.width = p.style.height = r + 'px'; p.style.left = (w / 2 - r / 2) + 'px'; p.style.top = (h / 2 - r / 2) + 'px'; c.appendChild(p); ponta = p; }
+    mundo.appendChild(c); els.push({ el: c, t, z });
+  });
+}
+montar();
+addEventListener('resize', () => { montar(); tamanhoCeu(); });
+
+// ---------- o fundo: estrelas desenhadas no shader, com lente gravitacional em volta da ponta
+const canvas = document.getElementById('ceu');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+const dpr = Math.min(devicePixelRatio, 1.5); renderer.setPixelRatio(dpr);
+const cena = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const U = { uRes: { value: new THREE.Vector2() }, uCentro: { value: new THREE.Vector2() }, uEinstein: { value: 0 }, uOff: { value: new THREE.Vector2() }, uT: { value: 0 } };
+cena.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: /* glsl */`
+    uniform vec2 uRes, uCentro, uOff; uniform float uEinstein, uT;
+    float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+      return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+    // uma camada de estrelas: uma por celula, em posicao sorteada; d e a distancia no espaco de origem (antes da lente)
+    float estrelas(vec2 s, float cel, float limiar, float raio){
+      vec2 c = floor(s / cel); float acc = 0.;
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 k = c + vec2(i, j); float r = h21(k);
+        if (r < limiar) continue;
+        vec2 pos = (k + vec2(h21(k + 7.1), h21(k + 3.7))) * cel;
+        float d = length(s - pos);
+        acc += exp(-d * d / (raio * raio)) * (r - limiar) / (1. - limiar);
+      }
+      return acc;
+    }
+    void main(){
+      vec2 p = gl_FragCoord.xy, d = p - uCentro;
+      float r2 = dot(d, d) + 4.;
+      // lente de massa pontual: a luz que chega em p veio de s (equacao da lente: beta = theta - thetaE^2 / theta)
+      vec2 s = p - d * (uEinstein * uEinstein) / r2 + uOff;
+      float esc = uRes.y / 900.;
+      float e = estrelas(s, 9. * esc, .82, .9 * esc) * .55 + estrelas(s, 31. * esc, .9, 1.3 * esc) * 1.3;
+      float neb = ruido(s / (260. * esc)) * .6 + ruido(s / (90. * esc)) * .4;
+      vec3 cor = vec3(.0196, .027, .051) + vec3(.18, .2, .3) * smoothstep(.55, 1., neb) * .06;
+      cor += vec3(.85, .9, 1.) * e;
+      gl_FragColor = vec4(cor, 1.);
+    }`,
+})));
+function tamanhoCeu() { renderer.setSize(innerWidth, innerHeight, false); U.uRes.value.set(innerWidth * dpr, innerHeight * dpr); }
+tamanhoCeu();
+
+// ---------- o olhar: mouse no computador; celular (Android) pelo giroscopio, nao testado; arrastar no toque sem giroscopio
+const alvo = { x: 0, y: 0 }, olhar = { x: FIXO ?? 0, y: 0 };
+let ultimo = -99, tempo = 0, temGiro = false;
+addEventListener('pointermove', (e) => { if (temGiro) return; alvo.x = e.clientX / innerWidth * 2 - 1; alvo.y = e.clientY / innerHeight * 2 - 1; ultimo = tempo; });
+addEventListener('deviceorientation', (e) => {
+  if (e.gamma == null) return;
+  temGiro = true; ultimo = tempo;
+  alvo.x = Math.max(-1, Math.min(1, e.gamma / 35));
+  alvo.y = Math.max(-1, Math.min(1, ((e.beta ?? 45) - 45) / 30));
+});
+
+const GRAUS = Math.PI / 180;
+let antes = performance.now() / 1000;
+function quadro() {
+  const agora = performance.now() / 1000, dt = Math.min(agora - antes, .05); antes = agora; tempo += dt;
+  // parado, o olhar vaga devagar perto da frente: quem nao faz nada ve o site e so uma fresta do passado
+  let tx = alvo.x, ty = alvo.y;
+  if (tempo - ultimo > 5 && !CALMO) { tx = .16 * Math.sin(tempo * .13); ty = .05 * Math.sin(tempo * .09); }
+  if (FIXO !== null) { tx = FIXO; ty = 0; }
+  const k = FIXO !== null ? 1 : 1 - Math.exp(-dt * (CALMO ? 10 : 2.2));
+  olhar.x += (tx - olhar.x) * k; olhar.y += (ty - olhar.y) * k;
+
+  const curva = Math.sign(olhar.x) * Math.pow(Math.abs(olhar.x), 1.4);   // de frente quase nada; de lado o espaco dobra
+  const yaw = -olhar.x * 74 * GRAUS, pitch = olhar.y * 14 * GRAUS;
+  mundo.style.transform = `translateZ(${-PIVO}px) rotateX(${-pitch}rad) rotateY(${yaw}rad) translateZ(${PIVO}px)`;
+  // o fim antigo do volume se dobra para o lado, como a luz em volta de uma massa
+  for (const c of els) {
+    const velho = 1 - c.t, bx = -curva * W * .55 * velho * velho, by = olhar.y * W * .08 * velho * velho;
+    c.el.style.transform = `translate3d(${bx}px, ${by}px, ${c.z}px)`;
+  }
+
+  // a lente: centrada na ponta (onde o projeto comecou), mais forte quanto mais de lado
+  const r = ponta.getBoundingClientRect();
+  U.uCentro.value.set((r.left + r.width / 2) * dpr, (innerHeight - (r.top + r.height / 2)) * dpr);
+  U.uEinstein.value = Math.abs(curva) * innerHeight * .2 * dpr;
+  U.uOff.value.set(-yaw * 520 * dpr, pitch * 520 * dpr);
+  U.uT.value = tempo;
+  renderer.render(cena, cam);
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

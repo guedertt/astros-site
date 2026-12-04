@@ -1,0 +1,219 @@
+---
+// A abertura do site (2026-11-25 em diante, VEREDITOS.md): a tela de carregamento, o site falso da Astros (uma página
+// de agência genérica, de propósito), a passagem dele para o túnel de sites, o filme do quarto até as nuvens e a
+// Terra. Desde 2026-12-03 (Guilherme: "a abertura vai ser essa mesmo") ela é o `/` (src/pages/index.astro); em
+// /abertura fica a conferência, com a barra das versões da passagem (?v=a|b|c) e sem ir para a busca.
+// O desenho mora em src/abertura/ (pagina.ts junta tudo). Conferência: ?auto faz o gesto sozinho (no segundo 0,5),
+// ?t=SEGUNDOS congela o relógio, ?f=QUADRO prende o filme, ?u=0..2 prende a subida da Terra e o apagar, ?medir mede.
+import Base from '../layouts/Base.astro';
+import '../sites/sites.css';
+import '../regua/regua.css';
+import { CONTATO, FRASE_SITES, LINK_CONVERSA, MARCA } from '../textos/sites';
+import { FRASES_REGUA } from '../textos/regua';
+
+interface Props {
+  /** /abertura: a barra das versões da passagem e fora da busca. */
+  conferencia?: boolean;
+}
+const { conferencia = false } = Astro.props;
+
+// o céu da tela de carregamento (2026-12-02): estrelas miúdas por sombra de um ponto só (sem JS, sem imagem), um
+// sorteio fixo. Duas camadas: a de longe parada, a de perto andando devagar (dá profundidade enquanto carrega)
+function ceuDeSombras(n: number, semente: number, tamanhoMax: number): string {
+  let s = semente;
+  const r = (): number => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  const pontos: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const b = Math.pow(r(), 3);
+    const cor = r() < 0.18 ? '255,226,196' : r() < 0.3 ? '204,222,255' : '255,255,255';
+    pontos.push(`${(r() * 100).toFixed(2)}vw ${(r() * 100).toFixed(2)}vh 0 ${(b * tamanhoMax).toFixed(2)}px rgba(${cor},${(0.22 + 0.7 * b).toFixed(2)})`);
+  }
+  return pontos.join(',');
+}
+const ceuLonge = ceuDeSombras(260, 7, 0.6);
+const ceuPerto = ceuDeSombras(70, 23, 1.1);
+---
+
+<Base titulo="Astros" descricao="Astros é um estúdio de websites.">
+  <Fragment slot="cabeca">
+    {conferencia && <meta name="robots" content="noindex" />}
+  </Fragment>
+  <!-- (2026-12-02, Guilherme: "se achar que uma tela de carregando ajudaria [...] uma especie de estrela e quando
+       carregar a pessoa tem que clicar nela e ela explode e preenche a tela mostrando o site fake, essa estrela tem
+       que seguir o padrão do site de ser algo mais realista") a tela de carregamento: cobre tudo desde o primeiro
+       instante (a montagem por baixo nunca aparece), mostra o quanto já chegou e, pronta, espera o clique na estrela.
+       A estrela: scripts/abertura/estrela.py. Toda animação aqui é CSS (corre mesmo com a página ocupada montando). -->
+  <div class="ab-carregando" id="ab-carregando">
+    <div class="ab-car-ceu ab-car-longe" style={`box-shadow:${ceuLonge}`} aria-hidden="true"></div>
+    <div class="ab-car-ceu ab-car-perto" style={`box-shadow:${ceuPerto}`} aria-hidden="true"></div>
+    <button class="ab-estrela" id="ab-estrela" type="button" aria-label="Entrar no site" aria-describedby="ab-car-texto" disabled>
+      <span class="ab-est-luz" aria-hidden="true"></span>
+      <span class="ab-est-brilho" aria-hidden="true"></span>
+      <span class="ab-est-halo" aria-hidden="true"></span>
+      <span class="ab-est-disco ab-est-a" aria-hidden="true"></span>
+      <span class="ab-est-disco ab-est-b" aria-hidden="true"></span>
+      <span class="ab-est-borda" aria-hidden="true"></span>
+    </button>
+    <p class="ab-car-texto" id="ab-car-texto" aria-live="polite">Carregando</p>
+    <div class="ab-car-barra" aria-hidden="true"><span id="ab-car-fio"></span></div>
+  </div>
+  <!-- (2026-12-02) depois do túnel: o filme pré-renderizado (o quarto, o prédio, a cidade, até as nuvens; desenhado na
+       mesma tela do túnel, src/abertura/filme.ts) e, por cima dele nas nuvens, a Terra (src/regua). Tudo pelo scroll. -->
+  <canvas class="regua-tela" id="regua-tela" aria-hidden="true"></canvas>
+  <div class="ab-rolagem" aria-hidden="true"></div>
+  <div class="ab-dica" id="ab-dica" aria-hidden="true">
+    <!-- o símbolo de rolar (do esboço do Guilherme, "mouse symbol.png"): o mouse, a rodinha e a seta para baixo -->
+    <svg viewBox="0 0 28 44" width="28" height="44">
+      <rect x="1" y="1" width="26" height="40" rx="13" />
+      <line class="ab-dica-roda" x1="14" y1="9" x2="14" y2="15" />
+      <path class="ab-dica-seta" d="M10 24 L14 28.5 L18 24" />
+    </svg>
+  </div>
+  <header class="sites-topo">
+    <h1 class="sites-marca"><img src="/marca/astros-logotipo.svg" alt={MARCA} width="81" height="17" decoding="async" /></h1>
+    <a class="sites-atalho" href={LINK_CONVERSA} target="_blank" rel="noopener">{CONTATO.rotulo}</a>
+  </header>
+  <main class="sites-palco regua-palco">
+    {Object.entries(FRASES_REGUA).map(([chave, texto]) => <p class="regua-frase" data-frase={chave}>{texto}</p>)}
+  </main>
+  <canvas class="ab-ceu" id="ab-ceu" aria-hidden="true"></canvas>
+  <canvas class="ab-3d" id="ab-3d" aria-hidden="true"></canvas>
+  <iframe class="ab-site" id="ab-site" src="/ativos/sites/astros-falso.html" title="Um site de agência" tabindex="-1"></iframe>
+  <svg class="ab-cursor" id="ab-cursor" viewBox="0 0 12 19" aria-hidden="true">
+    <path d="M0 0 L0 16 L4 12.5 L7 19 L9.5 18 L6.5 11.5 L11.5 11.5 Z" fill="#111" stroke="#fff" stroke-width="1.1" stroke-linejoin="round" />
+  </svg>
+  <p class="ab-frase" id="ab-frase">{FRASE_SITES}</p>
+  {conferencia && (
+    <nav class="ab-versoes" aria-label="Versões da passagem">
+      <span>Passagem</span>
+      <a href="?v=a" data-v="a">A · rolar</a>
+      <a href="?v=b" data-v="b">B · cursor</a>
+      <a href="?v=c" data-v="c">C · desmontar</a>
+      <!-- (2026-12-02, Guilherme: "na parte do quarto ele vai sair pela janela mesmo") a saída B saiu do botão -->
+      <a href="" id="ab-de-novo">recomeçar</a>
+    </nav>
+  )}
+</Base>
+
+<style is:global>
+  /* ---- a tela de carregamento (2026-12-02) */
+  .ab-carregando { position: fixed; inset: 0; z-index: 100; background: #05070D; display: grid; place-items: center;
+    align-content: center; gap: 28px; overflow: hidden; }
+  .ab-car-ceu { position: absolute; left: 0; top: 0; width: 1px; height: 1px; border-radius: 50%; pointer-events: none; }
+  .ab-car-perto { animation: ab-car-deriva 60s linear infinite alternate; }
+  @keyframes ab-car-deriva { to { transform: translate3d(-2.5vw, -1.2vh, 0); } }
+  .ab-estrela { position: relative; width: clamp(150px, 18vmin, 240px); aspect-ratio: 1; border: 0; padding: 0;
+    background: none; border-radius: 50%; cursor: default; }
+  .ab-estrela span { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+  /* a luz da estrela no olho: um halo curto e um brilho largo e fraco (o que a luz forte faz; nada de raio ou anel) */
+  .ab-est-halo { inset: -22%; background: radial-gradient(circle, rgba(255,236,206,.62) 0%, rgba(255,196,128,.30) 36%, rgba(240,160,75,.08) 56%, transparent 70%); }
+  .ab-est-brilho { inset: -140%; background: radial-gradient(circle, rgba(240,160,75,.16) 0%, rgba(240,160,75,.06) 26%, transparent 58%);
+    animation: ab-est-pulsa 5.5s ease-in-out infinite; }
+  @keyframes ab-est-pulsa { 50% { opacity: .72; transform: scale(1.05); } }
+  .ab-est-disco { background: url('/ativos/abertura/estrela-1.webp') center / contain no-repeat;
+    box-shadow: 0 0 18px 4px rgba(255,214,160,.45), 0 0 60px 14px rgba(240,160,75,.22);
+    animation: ab-est-gira 140s linear infinite; }
+  .ab-est-b { background-image: url('/ativos/abertura/estrela-2.webp'); box-shadow: none;
+    animation: ab-est-gira 140s linear infinite reverse, ab-est-ferve 7s ease-in-out infinite; }
+  @keyframes ab-est-gira { to { transform: rotate(360deg); } }
+  @keyframes ab-est-ferve { 0%, 100% { opacity: 0; } 50% { opacity: .85; } }
+  /* a luz que transborda a beira do disco (o que o olho e a lente fazem com uma luz forte): sem ela a beira, mais
+     escura, parecia um contorno */
+  .ab-est-borda { z-index: 2; mix-blend-mode: screen; background: radial-gradient(circle closest-side, rgba(255,200,140,0) 0%,
+    rgba(255,200,140,0) 72%, rgba(255,208,156,.20) 86%, rgba(255,196,130,.42) 94%, rgba(255,176,100,.20) 98%, rgba(255,170,90,0) 100%); }
+  .ab-carregando.explode .ab-est-borda { animation: ab-est-estoura .42s cubic-bezier(.4,0,1,1) forwards; }
+  /* a luz que enche a tela na explosão: começa do tamanho da estrela, invisível */
+  .ab-est-luz { inset: 0; opacity: 0; z-index: 3; background: radial-gradient(circle, #fffaf1 0%, #fff4e4 34%, rgba(255,232,200,.92) 52%, rgba(255,214,160,0) 71%); }
+  .ab-car-texto { margin: 0; font: 500 13px/1 var(--font-sans); letter-spacing: .08em; color: #7D838C;
+    min-height: 1em; transition: color .6s ease; }
+  .ab-car-barra { width: 160px; height: 1px; background: rgba(230,225,214,.14); overflow: hidden; transition: opacity .6s ease; }
+  .ab-car-barra span { display: block; height: 100%; background: #F0A04B; transform-origin: 0 50%; transform: scaleX(0);
+    transition: transform .4s ease; }
+  /* pronta: a estrela pede o clique (respira um pouco mais) */
+  .ab-carregando.pronta .ab-estrela { cursor: pointer; }
+  .ab-carregando.pronta .ab-car-texto { color: #E6E1D6; }
+  .ab-carregando.pronta .ab-car-barra { opacity: 0; }
+  .ab-carregando.pronta .ab-est-halo { animation: ab-est-chama 2.8s ease-in-out infinite; }
+  @keyframes ab-est-chama { 50% { transform: scale(1.08); opacity: .85; } }
+  .ab-estrela:focus-visible { outline: 1px solid rgba(230,225,214,.5); outline-offset: 18px; }
+  /* a explosão: a estrela estoura de brilho, a luz dela enche a tela e o branco vira o site falso (que é branco) */
+  .ab-carregando.explode .ab-est-disco { animation: ab-est-estoura .42s cubic-bezier(.4,0,1,1) forwards; }
+  @keyframes ab-est-estoura { to { transform: scale(1.5); filter: brightness(3.2) saturate(.5); } }
+  .ab-carregando.explode .ab-est-halo { animation: ab-est-estoura .42s cubic-bezier(.4,0,1,1) forwards; }
+  .ab-carregando.explode .ab-est-luz { animation: ab-est-enche 1.05s cubic-bezier(.55,0,.25,1) .12s forwards; }
+  @keyframes ab-est-enche { 0% { opacity: 0; transform: scale(1); } 22% { opacity: 1; } 100% { opacity: 1; transform: scale(var(--enche, 30)); } }
+  .ab-carregando.explode .ab-car-texto, .ab-carregando.explode .ab-car-barra { opacity: 0; transition: opacity .2s ease; }
+  .ab-carregando.explode { animation: ab-car-some .75s ease 1.05s forwards; }
+  @keyframes ab-car-some { to { opacity: 0; visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ab-est-disco, .ab-est-b, .ab-est-brilho, .ab-car-perto, .ab-carregando.pronta .ab-est-halo { animation: none; }
+    .ab-carregando.explode .ab-est-disco, .ab-carregando.explode .ab-est-halo, .ab-carregando.explode .ab-est-luz { animation: none; }
+    .ab-carregando.explode { animation: ab-car-some .5s ease forwards; }
+  }
+  /* (2026-12-02, Guilherme: "quando entra no site ele fica bugado por tipo 2 milisegundos") nada aparece antes de
+     estar no lugar: as frases da Terra só com a Terra viva; o site falso só depois de medido (escalado) */
+  html:not(.regua-viva) .regua-frase { display: none; }
+  .ab-site { visibility: hidden; }
+  html.ab-medido .ab-site { visibility: visible; }
+  html.ab-medido .ab-site.ab-fora { visibility: hidden; }
+
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  .ab-ceu, .ab-3d { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 6; }
+  .ab-ceu.ab-fim, .ab-3d.ab-fim { visibility: hidden; }
+  /* (2026-12-02) as estrelas seguem o mouse um pouco: o canvas é maior que a janela, para a borda nunca aparecer */
+  .ab-ceu { inset: -24px; width: calc(100vw + 48px); height: calc(100vh + 48px); will-change: transform; }
+  .ab-site { z-index: 7; }
+  /* a cidade e a Terra ficam por baixo da abertura (a tela da Terra entra por cima da cidade, como no site) */
+  .regua-tela { display: block; position: fixed; inset: 0; width: 100vw; height: 100lvh; z-index: 3; opacity: 0; transition: opacity 1.6s var(--ease-saida); }
+  html.regua-pronta .regua-tela { opacity: 1; }
+  html:not(.sites-viva) .regua-tela { display: none; }
+  html.sites-viva .regua-frase { z-index: 3; }
+  /* a página falsa é real: 1440 px de largura, escalada para a janela (as fotos dela têm a mesma largura) */
+  .ab-site { position: fixed; left: 0; top: 0; width: 1440px; border: 0; background: #fff; transform-origin: 0 0; }
+  .ab-site.ab-fora { visibility: hidden; pointer-events: none; }
+  .ab-cursor { position: fixed; left: 0; top: 0; width: 12px; height: 19px; overflow: visible; opacity: 0; pointer-events: none; z-index: 8;
+    transition: opacity .5s ease; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+  .ab-frase {
+    position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 24px; text-align: center;
+    font-size: 40px; font-weight: 300; color: var(--color-poeira, #E6E1D6); opacity: 0; transition: opacity 1.6s ease;
+    pointer-events: none; z-index: 8;
+  }
+  .ab-frase[data-vis] { opacity: 1; }
+  /* nas versões A e B o site fica na parede, à esquerda e um pouco acima do meio: a frase desce para não encostar */
+  .ab-frase.ab-baixa { place-items: end center; padding-bottom: 17vh; }
+  .ab-versoes { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; gap: 4px;
+    align-items: center; padding: 5px 6px 5px 14px; border-radius: 9999px; background: rgba(5,7,13,.78);
+    backdrop-filter: blur(8px); font: 500 13px/1 Jost, sans-serif; letter-spacing: .04em; color: #7D838C; }
+  .ab-versoes span { margin-right: 6px; }
+  .ab-versoes .ab-sep { margin-left: 10px; }
+  .ab-versoes a { color: #E6E1D6; text-decoration: none; padding: 7px 12px; border-radius: 9999px; }
+  .ab-versoes a:hover { background: rgba(230,225,214,.08); }
+  .ab-versoes a[aria-current] { background: rgba(240,160,75,.16); color: #F0A04B; }
+  .ab-versoes a:focus-visible { outline: 2px solid #F0A04B; outline-offset: 1px; }
+  /* (2026-12-02) a rolagem: depois do trecho automático, a página passa a rolar; o desenho continua fixo e o scroll
+     só diz onde o filme está (o filme, a subida até a Terra e o apagar das cidades) */
+  .ab-rolagem { display: none; }
+  html.ab-rolando, html.ab-rolando body { overflow-y: auto; height: auto; }
+  /* a barra de rolagem some (a cena ocupa a tela; o símbolo de rolar embaixo diz o que fazer) */
+  html.ab-rolando { scrollbar-width: none; }
+  html.ab-rolando::-webkit-scrollbar { display: none; }
+  html.ab-rolando .ab-rolagem { display: block; width: 1px; height: 1600lvh; }
+  /* a Terra entra por cima do filme (as duas telas ficam fixas) e as frases dela por cima de tudo */
+  html.ab-rolando .regua-tela { z-index: 7; }
+  html.ab-rolando .regua-frase { z-index: 8; }
+  html.ab-rolando .sites-topo { z-index: 9; }
+  .ab-dica { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9; pointer-events: none;
+    opacity: 0; transition: opacity .15s ease; color: var(--color-poeira, #E6E1D6); }
+  .ab-dica.vis { opacity: .62; transition: opacity .7s ease; }
+  .ab-dica svg { display: block; overflow: visible; }
+  .ab-dica rect, .ab-dica line, .ab-dica path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .ab-dica-roda { animation: ab-roda 1.8s ease-in-out infinite; }
+  .ab-dica-seta { animation: ab-seta 1.8s ease-in-out infinite; }
+  @keyframes ab-roda { 0%, 100% { transform: translateY(0); opacity: 1; } 55% { transform: translateY(4px); opacity: .2; } }
+  @keyframes ab-seta { 0%, 100% { transform: translateY(0); opacity: .35; } 55% { transform: translateY(3px); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .ab-frase, .ab-cursor { transition: none; } .ab-dica-roda, .ab-dica-seta { animation: none; } }
+</style>
+
+<script>
+  import './pagina';
+</script>

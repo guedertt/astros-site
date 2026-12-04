@@ -1,0 +1,178 @@
+/* A regua: a tela de desenho fixa atras, as frases por cima, e a pagina alta que da o curso do scroll.
+   Cores, letra e curvas vem do contrato (@theme em styles/global.css). Nada de cor solta aqui.
+
+   A pagina nasce PARADA (sem JavaScript, sem WebGL, ou se o desenho falhar): as duas frases em texto de
+   verdade sobre o vazio. So quando o desenho assume (html.regua-viva) elas viram legendas por cima dele. */
+
+.regua-tela,
+.regua-rolagem {
+  display: none;
+}
+
+.regua-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 28px 32px 0;
+}
+/* o logotipo (a mesma regra de src/sites/sites.css, para a pagina /regua sozinha) */
+.regua-marca img {
+  display: block;
+  width: auto;
+  height: 17px;
+  margin-bottom: -3px;
+}
+.regua-marca {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-corpo);
+  letter-spacing: var(--tracking-marca);
+  line-height: 1;
+}
+/* O contato: um link de texto no canto, a um clique. Nao e o balao flutuante. */
+.regua-atalho {
+  padding: 6px 0;
+  font-size: 0.875rem;
+  letter-spacing: var(--tracking-legenda);
+  line-height: 1;
+  color: var(--color-poeira);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  text-shadow: 0 0 18px rgb(5 7 13 / 0.7);
+}
+.regua-atalho:focus-visible {
+  outline: 2px solid var(--color-acrecao);
+  outline-offset: 4px;
+}
+
+.regua-palco {
+  padding: 128px 32px;
+}
+.regua-frase {
+  margin: 0 0 64px;
+  max-width: 19em;
+  font-weight: var(--font-weight-display);
+  font-size: clamp(1.625rem, 3.2vw, var(--text-ato));
+  line-height: 1.25;
+  letter-spacing: 0.004em;
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------- o desenho assumiu */
+
+/* lvh: a altura nao muda quando a barra do navegador do celular some, entao o quadro nao pula */
+.regua-viva .regua-tela {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100lvh;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 1.6s var(--ease-saida);
+}
+.regua-viva.regua-pronta .regua-tela {
+  opacity: 1;
+}
+/* a altura da pagina e o curso do gesto: cinco telas para apagar o planeta com calma */
+.regua-viva .regua-rolagem {
+  display: block;
+  width: 1px;
+  height: 520lvh;
+}
+.regua-viva .regua-topo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+}
+.regua-viva .regua-palco {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  pointer-events: none;
+}
+/* Uma frase por vez, sem caixa, onde a imagem e escura por natureza: a primeira sobre o mar (embaixo, a
+   direita); a segunda sobre a Terra escura (embaixo, a esquerda). O ceu fica sem texto. */
+.regua-viva .regua-frase {
+  position: absolute;
+  margin: 0;
+  text-shadow: 0 0 34px rgb(5 7 13 / 0.95), 0 0 12px rgb(5 7 13 / 0.8), 0 1px 3px rgb(5 7 13 / 0.6);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  /* saida: mais curta que a entrada, sem atraso */
+  transition: opacity 0.7s ease-in, transform 0.7s ease-in;
+}
+/* A imagem escurece atras da frase: uma sombra larga e macia, sem borda (nao e caixa). Sem ela a frase caia
+   sobre nuvem clara. */
+.regua-viva .regua-frase::before {
+  content: "";
+  position: absolute;
+  inset: -56px -80px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(5 7 13 / 0.72), rgb(5 7 13 / 0.46) 55%, rgb(5 7 13 / 0));
+  pointer-events: none;
+}
+.regua-viva .regua-frase[data-frase="lavado"] {
+  right: 64px;
+  bottom: 64px;
+  max-width: 15em;
+}
+.regua-viva .regua-frase[data-frase="limpo"] {
+  left: 64px;
+  bottom: 54px;
+}
+.regua-viva .regua-frase[data-vis] {
+  opacity: 1;
+  transform: none;
+  /* entrada: primeiro a imagem assenta, depois a frase chega, devagar */
+  transition: opacity 1.6s var(--ease-saida) 0.6s, transform 2.1s var(--ease-saida) 0.6s;
+}
+
+@media (max-width: 720px) {
+  .regua-topo {
+    padding: 20px 16px 0;
+  }
+  .regua-palco {
+    padding: 96px 16px;
+  }
+  .regua-viva .regua-frase {
+    font-size: 1.5625rem;
+  }
+  .regua-viva .regua-frase[data-frase="lavado"] {
+    top: 62lvh;
+    bottom: auto;
+    left: 96px;
+    right: 16px;
+  }
+  .regua-viva .regua-frase[data-frase="limpo"] {
+    left: 16px;
+    right: 16px;
+    bottom: 40px;
+  }
+}
+
+/* Quem pediu menos movimento: as frases so trocam por opacidade, e o desenho nao se mexe sozinho
+   (iniciar.ts): ele so muda quando a pessoa rola a pagina. */
+@media (prefers-reduced-motion: reduce) {
+  .regua-viva .regua-tela {
+    transition: none;
+  }
+  .regua-viva .regua-frase,
+  .regua-viva .regua-frase[data-vis] {
+    transform: none;
+    transition: opacity 0.4s linear;
+  }
+}
+
+/* Endereco congelado (?apaga=): o estado final, sem esperar transicao. Serve aos prints de conferencia. */
+.regua-sem-transicao .regua-tela,
+.regua-sem-transicao .regua-frase,
+.regua-sem-transicao .regua-frase[data-vis] {
+  transition: none !important;
+}

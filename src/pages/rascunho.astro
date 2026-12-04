@@ -1,0 +1,85 @@
+---
+// O site da Astros, uma coisa so: a parte 1 (do site generico ate o close na estrela, design/parte-1.md), a galeria
+// (o processo do site atras da estrela) e a saida (a semente e o contato). O mesmo mundo, sem corte.
+// A abertura roda sozinha; do planeta em diante o scroll manda; quando a estrela enche a tela, a galeria assume e a
+// pessoa voa. Rolar para cima devolve a Terra.
+import Base from '../layouts/Base.astro';
+import { CSS_SITE, HTML_SITE } from '../cena/site-generico';
+import { TELAS } from '../cena/roteiro';
+import { FRASES, MARCA } from '../textos/frases';
+import { CONTATO, LINK_CONVERSA, SEMENTE, TITULO_GALERIA, VERSOES, VOLTAR } from '../textos/galeria';
+---
+
+<Base titulo="Astros" descricao="Astros é um estúdio de websites." classe="abertura">
+  <Fragment slot="cabeca">
+    <style is:inline set:html={CSS_SITE} />
+    <noscript><style>html.abertura { overflow: auto; } .filme, .galeria, .folha, .rolagem, .voltar, .saida { display: none; } .palco { position: static; padding: 128px 32px; } .marca, .frase { position: static; opacity: 1; transform: none; margin: 0 0 64px; } .atalho { position: static; display: inline-block; opacity: 1; pointer-events: auto; margin: 0 0 64px; } .historia { position: static; max-width: 40em; line-height: 1.6; }</style></noscript>
+  </Fragment>
+
+  <canvas class="filme" id="filme" aria-hidden="true"></canvas>
+  <canvas class="galeria" id="galeria" aria-hidden="true"></canvas>
+
+  <!-- O site generico: e o primeiro plano e a tela de carregamento. Generico de proposito (CLAUDE.md, Avoid). -->
+  <div class="folha" id="folha" aria-hidden="true" inert set:html={HTML_SITE} />
+
+  <main class="palco">
+    <h1 class="marca" id="marca">{MARCA}</h1>
+    <!-- O contato a um clique, de qualquer ponto do site (regra do Gabriel: nada entre o cliente e a conversa). -->
+    <a class="atalho" href={LINK_CONVERSA} target="_blank" rel="noopener">{CONTATO.rotulo}</a>
+    {Object.entries(FRASES).map(([chave, texto]) => <p class="frase" data-frase={chave}>{texto}</p>)}
+    <!-- A historia que a galeria escreve no espaco, em texto, para leitor de tela e para quem esta sem WebGL. -->
+    <section class="historia">
+      <h2>{TITULO_GALERIA}</h2>
+      <ol>{VERSOES.map((v) => <li>{v.data}: {v.txt}</li>)}</ol>
+      <p>{SEMENTE.frase}</p>
+    </section>
+    <a class="voltar" id="voltar" href="#">{VOLTAR}</a>
+  </main>
+
+  <!-- O unico botao do site: fica preso a semente, no fim da galeria. -->
+  <div class="saida" id="saida">
+    <a class="pilula" href={LINK_CONVERSA} target="_blank" rel="noopener">{SEMENTE.botao}</a>
+  </div>
+
+  <!-- A altura da pagina e o tamanho do filme depois da abertura, em telas de scroll. -->
+  <div class="rolagem" style={`height: ${(TELAS + 1) * 100}lvh`} aria-hidden="true"></div>
+</Base>
+
+<script>
+  import { iniciarFilme } from '../cena/filme';
+  import { T_FIM } from '../cena/roteiro';
+  import type { ChaveFrase } from '../textos/frases';
+
+  const frases = {} as Record<ChaveFrase, HTMLElement>;
+  document.querySelectorAll<HTMLElement>('.frase').forEach((p) => { frases[p.dataset.frase as ChaveFrase] = p; });
+  const semFilme = (erro: unknown): void => {
+    // se o filme nao subir, a pagina nao pode ficar presa no site generico: mostra as frases paradas
+    console.error('Astros: o filme nao iniciou.', erro);
+    document.documentElement.classList.remove('abertura');
+    document.documentElement.classList.add('sem-filme');
+  };
+
+  iniciarFilme({
+    tela: document.getElementById('filme') as HTMLCanvasElement,
+    folha: document.getElementById('folha')!,
+    marca: document.getElementById('marca')!,
+    frases,
+  }).then((filme) => {
+    if (!filme) return;
+    // a galeria so e montada depois que o planeta chegou: a abertura nao divide a placa com ela
+    const espera = setInterval(() => {
+      if (filme.estado().t < T_FIM) return;
+      clearInterval(espera);
+      import('../galeria/galeria').then(({ iniciarGaleria }) => iniciarGaleria({
+        tela: document.getElementById('galeria') as HTMLCanvasElement,
+        saida: document.getElementById('saida')!,
+        voltar: document.getElementById('voltar')!,
+        estado: filme.estado,
+        pausarFilme: filme.pausar,
+      })).catch((erro) => {
+        // sem a galeria o filme continua inteiro; o contato segue no canto
+        console.error('Astros: a galeria nao iniciou.', erro);
+      });
+    }, 300);
+  }).catch(semFilme);
+</script>

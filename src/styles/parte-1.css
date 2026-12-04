@@ -1,0 +1,157 @@
+/* Parte 1: o filme (canvas fixo), o site generico por cima dele e as frases da Astros.
+   Cores, letra e curvas vem do contrato (@theme em global.css). Nada de cor solta aqui. */
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 300 500;
+  font-display: swap;
+  src: url("/fontes/jost-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 300 500;
+  font-display: swap;
+  src: url("/fontes/jost-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+html {
+  background: var(--color-vazio);
+  color-scheme: dark;
+}
+/* durante a abertura a pagina nao rola: o filme anda sozinho ate o planeta */
+html.abertura {
+  overflow: hidden;
+}
+body {
+  margin: 0;
+  background: var(--color-vazio);
+  color: var(--color-poeira);
+  font-family: var(--font-sans);
+  font-weight: var(--font-weight-corpo);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* lvh: a altura nao muda quando a barra do navegador do celular some, entao o filme nao pula */
+.filme,
+.folha {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100lvh;
+  display: block;
+}
+.filme {
+  z-index: 1;
+}
+/* o site generico de verdade, por cima do filme no primeiro plano */
+.folha {
+  z-index: 2;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.palco {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.marca {
+  position: absolute;
+  top: 28px;
+  left: 32px;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-corpo);
+  letter-spacing: var(--tracking-marca);
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 1.8s var(--ease-saida);
+}
+.marca[data-vis] {
+  opacity: 1;
+}
+
+/* Uma frase por vez, sempre no mesmo lugar: de frente para a imagem, sem caixa. */
+.frase {
+  position: absolute;
+  top: 16lvh;
+  left: 32px;
+  right: 32px;
+  margin: 0;
+  max-width: 19em;
+  font-weight: var(--font-weight-display);
+  font-size: clamp(1.625rem, 3.2vw, var(--text-ato));
+  line-height: 1.25;
+  letter-spacing: 0.004em;
+  text-wrap: balance;
+  text-shadow: 0 0 28px rgb(5 7 13 / 0.85), 0 0 8px rgb(5 7 13 / 0.55);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  /* saida: mais curta que a entrada, sem atraso */
+  transition: opacity 0.7s ease-in, transform 0.7s ease-in;
+}
+.frase[data-vis] {
+  opacity: 1;
+  transform: none;
+  /* entrada: espera a anterior sair, e chega devagar */
+  transition: opacity 1.5s var(--ease-saida) 0.55s, transform 2s var(--ease-saida) 0.55s;
+}
+
+.rolagem {
+  position: relative;
+  width: 1px;
+}
+
+@media (max-width: 720px) {
+  .marca {
+    top: 20px;
+    left: 16px;
+  }
+  .frase {
+    top: 12lvh;
+    left: 16px;
+    right: 16px;
+  }
+}
+
+/* Quem pediu menos movimento: as frases so trocam por opacidade. */
+@media (prefers-reduced-motion: reduce) {
+  .frase,
+  .frase[data-vis] {
+    transform: none;
+    transition: opacity 0.4s linear;
+  }
+}
+
+/* Print com ?t= / ?g= / ?print: o estado final, sem esperar transicao. */
+.sem-transicao .frase,
+.sem-transicao .marca {
+  transition: none !important;
+}
+
+/* Sem WebGL (ou sem JavaScript): as tres frases, paradas, sobre o vazio. */
+.sem-filme .filme,
+.sem-filme .folha,
+.sem-filme .rolagem {
+  display: none;
+}
+.sem-filme .palco {
+  position: static;
+  padding: 128px 32px;
+}
+.sem-filme .marca,
+.sem-filme .frase {
+  position: static;
+  opacity: 1;
+  transform: none;
+  margin: 0 0 64px;
+}

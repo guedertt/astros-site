@@ -1,0 +1,131 @@
+---
+// (2026-12-03, noite) A ENTRADA ANTIGA: era o `/` até o Guilherme decidir que a abertura nova o substitui ("a abertura
+// vai ser essa mesmo entao se quiser substituir"); fica aqui, em /antiga, para comparar. O `/` agora e a abertura
+// (src/abertura/Abertura.astro).
+// O site da Astros: o trecho dos sites (src/sites) roda e entrega, sem costura, para a regua
+// (src/regua/embutir.ts); dali em diante o scroll apaga as cidades. Copia do /inteiro da branch site-unico do Gabriel
+// (Guilherme, 2026-11-18: "pode tirar a bolinha e voltar na versao original do ceccon"). /sites e /regua continuam
+// funcionando sozinhas (conferencia); o rascunho antigo do Gabriel esta em /rascunho.
+import Base from '../layouts/Base.astro';
+import '../sites/sites.css';
+import '../regua/regua.css';
+import { CONTATO, FRASE_SITES, LINK_CONVERSA, MARCA } from '../textos/sites';
+import { FRASES_REGUA } from '../textos/regua';
+---
+
+<Base titulo="Astros" descricao="Astros é um estúdio de websites.">
+  <canvas class="sites-tela" id="sites-tela" aria-hidden="true"></canvas>
+  <!-- a tela da regua fica por cima da dos sites; so aparece na troca (a regua a monta invisivel) -->
+  <canvas class="regua-tela" id="regua-tela" aria-hidden="true"></canvas>
+
+  <div class="sites-site" id="sites-site" aria-hidden="true" inert>
+    <picture>
+      <source media="(max-width: 720px)" srcset="/ativos/sites/site-01-cel.webp" />
+      <img src="/ativos/sites/site-01-pc.webp" alt="" width="1440" height="900" decoding="async" />
+    </picture>
+  </div>
+  <!-- Ja no primeiro instante: o site cobre a tela, a frase nao pisca e a pagina comeca do topo. O desenho 3D leva
+       segundos para montar; sem isto o site ficava em 1440x900 com uma faixa preta nas telas maiores e a frase
+       aparecia congelada no meio do sumico (prints do Guilherme, 2026-11-18). A conta e a de src/sites/iniciar.ts
+       (medidas); depois de montado, ele assume. Se o desenho falhar, iniciar.ts tira a classe e a frase volta. -->
+  <script is:inline>
+    (() => {
+      document.documentElement.classList.add('sites-viva');
+      history.scrollRestoration = 'manual';
+      scrollTo(0, 0);
+      const site = document.getElementById('sites-site');
+      const cobrir = () => {
+        const cel = matchMedia('(max-width: 720px)').matches;
+        const w = cel ? 390 : 1440, h = cel ? 780 : 900;
+        const W = innerWidth, H = innerHeight;
+        const s = Math.max(W / w, H / h);
+        site.style.setProperty('--s', String(s));
+        site.style.setProperty('--sx', (W - w * s) / 2 + 'px');
+        site.style.setProperty('--sy', (H - h * s) / 2 + 'px');
+      };
+      cobrir();
+      addEventListener('resize', cobrir);
+    })();
+  </script>
+
+  <header class="sites-topo">
+    <h1 class="sites-marca"><img src="/marca/astros-logotipo.svg" alt={MARCA} width="81" height="17" decoding="async" /></h1>
+    <a class="sites-atalho" href={LINK_CONVERSA} target="_blank" rel="noopener">{CONTATO.rotulo}</a>
+  </header>
+
+  <main class="sites-palco regua-palco">
+    <p class="sites-frase" id="sites-frase">{FRASE_SITES}</p>
+    {Object.entries(FRASES_REGUA).map(([chave, texto]) => <p class="regua-frase" data-frase={chave}>{texto}</p>)}
+  </main>
+
+  <!-- O curso do gesto: os primeiros 460lvh adiantam o filme dos sites; os 520lvh seguintes apagam as cidades. -->
+  <div class="sites-rolagem" id="inteiro-rolagem" aria-hidden="true"></div>
+</Base>
+
+<style is:global>
+  html.sites-viva .sites-rolagem {
+    height: 980lvh;
+  }
+  /* a regua nasce invisivel e desligada (visibility hidden); a tela dela cobre a dos sites, que fica por baixo */
+  .regua-tela {
+    display: block;
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100lvh;
+    z-index: 3;
+    opacity: 0;
+    transition: opacity 1.6s var(--ease-saida);
+  }
+  html.regua-pronta .regua-tela {
+    opacity: 1;
+  }
+  html:not(.sites-viva) .regua-tela {
+    display: none;
+  }
+  html.sites-viva .regua-frase {
+    z-index: 3;
+  }
+  html.sites-viva:not(.regua-viva) .regua-frase {
+    display: none;
+  }
+</style>
+
+<script>
+  import { iniciarSites } from '../sites/iniciar';
+  import { montarRegua } from '../regua/embutir';
+  import type { ChaveFraseRegua } from '../textos/regua';
+
+  const raiz = document.documentElement;
+  const params = new URLSearchParams(location.search);
+  const telaRegua = document.getElementById('regua-tela') as HTMLCanvasElement;
+  const frases = {} as Record<ChaveFraseRegua, HTMLElement>;
+  document.querySelectorAll<HTMLElement>('.regua-frase').forEach((p) => { frases[p.dataset.frase as ChaveFraseRegua] = p; });
+
+  raiz.classList.add('sites-viva');
+  // A regua monta depois que a entrada desenhou o primeiro quadro (classe sites-pronta), enquanto o site generico
+  // fica parado na tela uns 3 s: montar as duas juntas disputava a placa e travava a abertura (2026-11-18). Nunca
+  // espera mais de 8 s. Monta so o minimo + o primeiro quadro, invisivel; parada so nos prints (?t=).
+  const sitesProntos = new Promise<void>((pronto) => {
+    if (raiz.classList.contains('sites-pronta')) { pronto(); return; }
+    const olho = new MutationObserver(() => { if (raiz.classList.contains('sites-pronta')) { olho.disconnect(); pronto(); } });
+    olho.observe(raiz, { attributes: true, attributeFilter: ['class'] });
+    setTimeout(pronto, 8000);
+  });
+  // atrasoResto: as texturas pesadas da regua sobem para a placa uns 28 s depois, quando a camera atravessa as nuvens
+  // (ali um soluco de meio segundo nao aparece); no meio da entrada ele aparecia
+  const regua = sitesProntos.then(() => montarRegua({ tela: telaRegua, frases, nivel: params.get('nivel'), parado: params.has('t'), atrasoResto: params.has('t') ? 0 : 28000 }));
+  regua.catch(() => {});
+  iniciarSites(
+    {
+      tela: document.getElementById('sites-tela') as HTMLCanvasElement,
+      site: document.getElementById('sites-site') as HTMLElement,
+      frase: document.getElementById('sites-frase') as HTMLElement,
+      topo: document.querySelector('.sites-topo') as HTMLElement,
+    },
+    { regua, fracaoDoFilme: 460 / 980, telaRegua },
+  ).catch((erro) => {
+    console.warn('Astros: o desenho nao iniciou; a pagina fica com a frase em texto.', erro);
+    raiz.classList.remove('sites-viva', 'sites-pronta');
+  });
+</script>

@@ -1,0 +1,26 @@
+{
+  "pc": [
+    "site-01-pc.webp",
+    "site-02-pc.webp",
+    "site-03-pc.webp",
+    "site-04-pc.webp",
+    "site-05-pc.webp",
+    "site-06-pc.webp",
+    "site-07-pc.webp",
+    "site-08-pc.webp",
+    "site-09-pc.webp",
+    "site-10-pc.webp"
+  ],
+  "cel": [
+    "site-01-cel.webp",
+    "site-02-cel.webp",
+    "site-03-cel.webp",
+    "site-04-cel.webp",
+    "site-05-cel.webp",
+    "site-06-cel.webp",
+    "site-07-cel.webp",
+    "site-08-cel.webp",
+    "site-09-cel.webp",
+    "site-10-cel.webp"
+  ]
+}

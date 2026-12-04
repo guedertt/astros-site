@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | constelações (esboço 13)</title>
+<!-- Esboco 13: o MECANISMO da galeria, tosco de proposito. O ceu que o visitante limpou e a galeria;
+     cada projeto e uma constelacao; cada ponto e um momento da historia; a linha se desenha conforme se avanca.
+     Vistas: Terra (fim da parte 1) -> a camera passa por cima da borda do planeta -> Constelacoes (arraste para
+     olhar em volta) -> dentro de uma constelacao (role para seguir a linha).
+     ?vista=terra|ceu|dentro  ?k=0|1 (qual constelacao)  ?p=0..4 (qual ponto)  ?print esconde a navegacao.
+     Os textos do Desenrolando sao rascunho feito a partir da descricao do Gabriel; ele escreve a versao final. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070D; }
+  body { font-family: "Jost", sans-serif; color: #E6E1D6; touch-action: none; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  .marca { position: fixed; top: 28px; left: 32px; margin: 0; font-size: 14px; letter-spacing: .32em; }
+  .rotulo { position: fixed; left: 0; top: 0; margin: 0; padding: 8px 4px; background: none; border: 0; color: #E6E1D6; font: 400 15px/1.2 "Jost", sans-serif;
+    letter-spacing: .08em; cursor: pointer; transform: translate(-50%, 0); transition: opacity .5s; white-space: nowrap; }
+  .rotulo.quieto { color: #7D838C; cursor: default; }
+  .rotulo:focus-visible, .nav button:focus-visible { outline: 2px solid #F0A04B; outline-offset: 3px; }
+  #painel { position: fixed; left: 32px; bottom: 96px; width: min(420px, calc(100vw - 64px)); opacity: 0; transition: opacity .6s; pointer-events: none; }
+  #painel.vis { opacity: 1; }
+  #painel h2 { margin: 0 0 4px; font-weight: 400; font-size: 14px; letter-spacing: .08em; color: #7D838C; }
+  #painel h3 { margin: 0 0 12px; font-weight: 300; font-size: clamp(24px, 2.6vw, 34px); line-height: 1.2; }
+  #painel p { margin: 0 0 14px; font-size: 18px; line-height: 1.6; text-shadow: 0 0 14px #05070D, 0 0 4px #05070D; }
+  #painel img { display: block; width: 100%; height: auto; border: 1px solid #2a2f3a; }
+  #painel small { display: block; font: 400 12px/1.4 system-ui, sans-serif; color: #7D838C; }
+  .nav { position: fixed; left: 32px; bottom: 28px; display: flex; gap: 20px; align-items: center; }
+  .nav button { background: none; border: 0; padding: 8px 0; color: #E6E1D6; font: 400 15px/1 "Jost", sans-serif; letter-spacing: .04em; cursor: pointer; border-bottom: 1px solid transparent; }
+  .nav button[aria-current] { border-bottom-color: #E6E1D6; }
+  .nav span { font: 400 12px/1.3 system-ui, sans-serif; color: #7D838C; }
+  @media (max-width: 720px) { .marca, .nav { left: 16px; } #painel { left: 16px; width: calc(100vw - 32px); bottom: 104px; } #painel img { max-height: 24vh; width: auto; max-width: 100%; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<p class="marca">ASTROS</p>
+<main>
+  <h1 style="position:absolute;left:-9999px">Constelações de projetos da Astros</h1>
+  <div id="rotulos"></div>
+  <section id="painel" aria-live="polite"><h2 id="pProj"></h2><h3 id="pTit"></h3><p id="pTxt"></p><img id="pImg" alt="" hidden><small id="pNota"></small></section>
+</main>
+<nav class="nav" id="nav" aria-label="Para onde ir">
+  <button type="button" data-vista="terra">Voltar para a Terra</button>
+  <button type="button" data-vista="ceu">Constelações</button>
+  <span id="dica"></span>
+</nav>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ================= conteudo: troque aqui =================
+const PROJETOS = [
+  { nome: 'Desenrolando', yaw: -15, pitch: 5, fio: true,
+    forma: [[-1.0, 0.15], [-0.45, -0.3], [0.0, 0.28], [0.5, 0.05], [1.1, 0.05]],
+    pontos: [
+      { tit: 'A ideia', txt: 'O Desenrolando nasceu como um curso de comunicação com uma ideia no centro: um fio enrolado que se desfaz.' },
+      { tit: 'As primeiras versões', txt: 'O primeiro site era brutalista e genérico. Tinha a forma da moda e nada do curso.', nota: 'Falta a imagem: as versões antigas estão em CursoOratória/design/_historico.' },
+      { tit: 'A virada', txt: 'O próprio site virou um desenrolar. A página desata o nó do fio enquanto a pessoa desce.' },
+      { tit: 'De onde veio', txt: 'A inspiração veio do mundo de startup e de inovação: a mesma cultura de fazer, de ser prático.' },
+      { tit: 'O que ficou', txt: 'Um site escancarado, que só poderia ser deste curso.', img: 'ativos/parte-2/desenrolando.png', alt: 'Primeira tela do site do Desenrolando: título grande "Já pensou em desenrolar sua fala?" e um mosaico de peças laranja e azuis.' },
+    ] },
+  { nome: 'Astros', yaw: 16, pitch: 10, fio: false,
+    forma: [[-0.95, -0.3], [-0.32, 0.22], [0.36, 0.26], [0.98, -0.24]],
+    pontos: [
+      { tit: 'O caminho comum', txt: 'O caminho comum era o site de agência: título, dois botões, serviços em caixas, contador de clientes.', img: 'ativos/parte-2/generico.png', alt: 'Site genérico de agência com o título "Potencialize seu negócio com um site profissional".' },
+      { tit: 'O que saiu', txt: 'Um filme de cinco atos no espaço. As cenas eram bonitas e não diziam nada. Saiu tudo o que não tinha função.', img: 'ativos/parte-2/filme07.png', alt: 'Quadro do filme antigo: uma estrela azul sobre fundo escuro.' },
+      { tit: 'O recuo', txt: 'A entrada virou o recuo da câmera. Só de longe se vê que todos os sites são o mesmo.', img: 'ativos/parte-2/esboco11-parede-com-frase.png', alt: 'Parede de milhares de sites idênticos.' },
+      { tit: 'A Terra', txt: 'O clarão desenhado virou a Terra à noite. As luzes são as cidades de verdade.', img: 'ativos/parte-2/esboco11-terra-lavada.png', alt: 'A Terra à noite vista da órbita, coberta de luzes de cidade.' },
+    ] },
+];
+const VAZIO = { texto: 'O próximo espaço está vazio.', yaw: 1, pitch: 21 };
+
+const q = new URLSearchParams(location.search);
+const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const salto = q.has('vista') || reduz;                      // com parametro (print) ou movimento reduzido: sem viagem
+if (q.has('print')) document.getElementById('nav').style.display = 'none';
+
+const cv = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+const cena = new THREE.Scene(); cena.background = new THREE.Color(0x05070D);
+const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 400);
+const rad = g => g * Math.PI / 180;
+const lerp = (a, b, u) => a + (b - a) * u;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+function sorteio(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// a Terra escura (as cidades ja foram apagadas na parte 1) com um fio de ar na borda
+cena.add(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.MeshBasicMaterial({ color: 0x020308 })));
+cena.add(new THREE.Mesh(new THREE.SphereGeometry(1.018, 96, 64), new THREE.ShaderMaterial({
+  side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+  fragmentShader: `varying vec3 vN; varying vec3 vP; void main(){ vec3 V = normalize(cameraPosition - vP); float i = pow(clamp(.5 - dot(vN, V), 0., 1.), 5.); gl_FragColor = vec4(vec3(.26, .5, 1.) * i * .9, 1.);
+    #include <colorspace_fragment>
+  }` })));
+
+// o ceu de fundo
+{ const r = sorteio(1972), N = 3200, pos = new Float32Array(N * 3), cor = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { const u = r() * 2 - 1, a = r() * 6.2832, s = Math.sqrt(1 - u * u), b = .25 + .75 * Math.pow(r(), 3);
+    pos[i * 3] = 120 * s * Math.cos(a); pos[i * 3 + 1] = 120 * u; pos[i * 3 + 2] = 120 * s * Math.sin(a); cor[i * 3] = .9 * b; cor[i * 3 + 1] = .88 * b; cor[i * 3 + 2] = .9 * b; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+  cena.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: .9, depthWrite: false }))); }
+
+// camera: duas poses e o caminho entre elas (o "zoom passando pela Terra")
+const P_TERRA = new THREE.Vector3(0, 1.02, 1.12), F_TERRA = new THREE.Vector3(0, 0.035, -1).normalize();
+const P_CEU = new THREE.Vector3(0, 1.13, 0.9), F_CEU = new THREE.Vector3(0, 0.27, -1).normalize();
+const CIMA = new THREE.Vector3(0, 1, 0), DIR = F_CEU.clone().cross(CIMA).normalize(), ALTO = DIR.clone().cross(F_CEU).normalize();
+const direcao = (yaw, pitch) => F_CEU.clone().addScaledVector(DIR, Math.tan(rad(yaw))).addScaledVector(ALTO, Math.tan(rad(pitch))).normalize();
+const LONGE = 60, ESCALA = 6.4;
+
+// textura do brilho de cada ponto
+const cs = document.createElement('canvas'); cs.width = cs.height = 64;
+{ const g = cs.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.2, 'rgba(207,224,255,.9)'); rg.addColorStop(.5, 'rgba(62,111,209,.25)'); rg.addColorStop(1, 'rgba(62,111,209,0)'); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); }
+const brilho = new THREE.CanvasTexture(cs); brilho.colorSpace = THREE.SRGBColorSpace;
+
+const rotulos = document.getElementById('rotulos');
+PROJETOS.forEach((p, k) => {
+  p.centro = P_CEU.clone().addScaledVector(direcao(p.yaw, p.pitch), LONGE);
+  const no = ([x, y]) => p.centro.clone().addScaledVector(DIR, x * ESCALA).addScaledVector(ALTO, y * ESCALA);
+  p.nos = p.forma.map(no);
+  p.estrelas = p.nos.map(v => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.copy(v); s.scale.setScalar(1.6); cena.add(s); return s; });
+  // a linha: no Desenrolando ela comeca enrolada (um no em espiral) e termina reta
+  const amostras = [];
+  if (p.fio) for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 4.5, rr = 0.03 + 0.3 * (1 - i / 48); amostras.push(no([p.forma[0][0] + Math.cos(a) * rr, p.forma[0][1] + Math.sin(a) * rr])); }
+  const curva = p.fio ? new THREE.CatmullRomCurve3(p.nos, false, 'catmullrom', 0.4).getPoints(120) : p.nos.flatMap((v, i) => i ? Array.from({ length: 30 }, (_, j) => p.nos[i - 1].clone().lerp(v, (j + 1) / 30)) : [v.clone()]);
+  p.nNo = amostras.length; p.total = amostras.length + curva.length;
+  p.linha = new THREE.Line(new THREE.BufferGeometry().setFromPoints(amostras.concat(curva)), new THREE.LineBasicMaterial({ color: 0xCFE0FF, transparent: true, opacity: .75 }));
+  p.linha.geometry.setDrawRange(0, 0); cena.add(p.linha);
+  p.rotulo = Object.assign(document.createElement('button'), { className: 'rotulo', type: 'button', textContent: p.nome }); p.rotulo.addEventListener('click', () => ir('dentro', k)); rotulos.appendChild(p.rotulo);
+});
+VAZIO.centro = P_CEU.clone().addScaledVector(direcao(VAZIO.yaw, VAZIO.pitch), LONGE);
+VAZIO.rotulo = Object.assign(document.createElement('p'), { className: 'rotulo quieto', textContent: VAZIO.texto }); rotulos.appendChild(VAZIO.rotulo);
+
+// ================= estado =================
+let vista = q.get('vista') || 'terra', k = +(q.get('k') || 0), passo = +(q.get('p') || 0), alvoPasso = passo;
+let u = vista === 'terra' ? 0 : 1, z = vista === 'dentro' ? 1 : 0, olharYaw = 0, olharPitch = 0, desenho = PROJETOS.map(() => 0);
+const painel = document.getElementById('painel'), pProj = document.getElementById('pProj'), pTit = document.getElementById('pTit'), pTxt = document.getElementById('pTxt'), pImg = document.getElementById('pImg'), pNota = document.getElementById('pNota'), dica = document.getElementById('dica');
+let mostrado = '';
+function ir(v, qual) { vista = v; if (qual !== undefined) { k = qual; alvoPasso = 0; passo = 0; } olharYaw = olharPitch = 0; }
+document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => ir(b.dataset.vista)));
+
+let roda = 0;
+addEventListener('wheel', e => {
+  if (vista === 'terra') { if (e.deltaY > 0) ir('ceu'); return; }
+  if (vista === 'ceu') { if (e.deltaY < 0 && (roda += e.deltaY) < -300) { roda = 0; ir('terra'); } return; }
+  roda += e.deltaY; if (Math.abs(roda) > 110) { avancar(Math.sign(roda)); roda = 0; }
+}, { passive: true });
+function avancar(d) { const n = PROJETOS[k].pontos.length; if (alvoPasso + d < 0) return ir('ceu'); alvoPasso = clamp(alvoPasso + d, 0, n - 1); }
+addEventListener('keydown', e => { if (e.key === 'Escape') ir(vista === 'dentro' ? 'ceu' : 'terra'); if (vista !== 'dentro') return; if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'PageDown') avancar(1); if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') avancar(-1); });
+let arr = null, toqueY = null;
+cv.addEventListener('pointerdown', e => { arr = [e.clientX, e.clientY]; toqueY = e.clientY; });
+addEventListener('pointerup', e => { if (vista === 'dentro' && toqueY !== null && e.pointerType !== 'mouse') { const dy = toqueY - e.clientY; if (Math.abs(dy) > 40) avancar(Math.sign(dy)); } arr = null; toqueY = null; });
+addEventListener('pointermove', e => { if (!arr || vista !== 'ceu') return; olharYaw = clamp(olharYaw - (e.clientX - arr[0]) * .06, -24, 24); olharPitch = clamp(olharPitch + (e.clientY - arr[1]) * .06, -10, 16); arr = [e.clientX, e.clientY]; });
+
+function medir() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+medir(); addEventListener('resize', medir);
+
+const pos = new THREE.Vector3(), olhar = new THREE.Vector3(), tmp = new THREE.Vector3();
+function tela(v, el, dy) { tmp.copy(v).project(cam); const atras = tmp.z > 1; el.style.left = ((tmp.x * .5 + .5) * innerWidth) + 'px'; el.style.top = ((-tmp.y * .5 + .5) * innerHeight + dy) + 'px'; return !atras && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05; }
+
+let antes = performance.now();
+function quadro(agora) {
+  const dt = Math.min(.05, (agora - antes) / 1000); antes = agora; const v = salto ? 1 : Math.min(1, dt * 2.2);
+  u += ((vista === 'terra' ? 0 : 1) - u) * v; z += ((vista === 'dentro' ? 1 : 0) - z) * v; passo += (alvoPasso - passo) * (salto ? 1 : Math.min(1, dt * 3));
+  const e = u * u * (3 - 2 * u), ez = z * z * (3 - 2 * z), proj = PROJETOS[k];
+
+  // da Terra para o ceu a camera avanca por cima da borda do planeta e ergue o olhar
+  pos.lerpVectors(P_TERRA, P_CEU, e); pos.y += Math.sin(e * Math.PI) * 0.06;
+  olhar.copy(F_TERRA).lerp(direcao(olharYaw, 15.1 + olharPitch), e).normalize().multiplyScalar(LONGE).add(pos).lerp(proj.centro, ez);
+  cam.position.copy(pos); cam.fov = lerp(45, innerWidth > innerHeight ? 17 : 30, ez); cam.updateProjectionMatrix(); cam.lookAt(olhar);
+
+  PROJETOS.forEach((p, i) => {
+    const dentro = vista === 'dentro' && i === k, n = p.pontos.length;
+    const alvo = dentro ? (p.nNo + (p.total - p.nNo) * clamp(passo / (n - 1))) / p.total : 0;
+    desenho[i] += (alvo - desenho[i]) * (salto ? 1 : Math.min(1, dt * 2.5)); p.linha.geometry.setDrawRange(0, Math.round(p.total * desenho[i]));
+    p.linha.material.opacity = dentro ? .8 : .0;
+    p.estrelas.forEach((s, j) => { const atual = dentro && Math.round(passo) === j; s.scale.setScalar((atual ? 3.4 : 1.6) * lerp(1, .5, dentro ? ez : 0)); s.material.opacity = vista === 'dentro' && !dentro ? .25 : 1; });
+    const visivel = tela(p.centro.clone().addScaledVector(ALTO, -ESCALA * .62), p.rotulo, 0);
+    p.rotulo.style.opacity = visivel && vista === 'ceu' && u > .8 ? 1 : 0; p.rotulo.tabIndex = vista === 'ceu' ? 0 : -1; p.rotulo.style.pointerEvents = vista === 'ceu' ? 'auto' : 'none';
+  });
+  VAZIO.rotulo.style.opacity = tela(VAZIO.centro, VAZIO.rotulo, 0) && vista === 'ceu' && u > .8 ? 1 : 0;
+
+  // o painel do ponto atual
+  const chave = vista === 'dentro' ? k + ':' + Math.round(passo) : '';
+  if (chave !== mostrado) { mostrado = chave; painel.classList.toggle('vis', !!chave);
+    if (chave) { const pt = proj.pontos[Math.round(passo)]; pProj.textContent = proj.nome; pTit.textContent = pt.tit; pTxt.textContent = pt.txt; pNota.textContent = pt.nota || '';
+      if (pt.img) { pImg.src = pt.img; pImg.alt = pt.alt || ''; pImg.hidden = false; } else { pImg.hidden = true; pImg.removeAttribute('src'); } } }
+  document.querySelectorAll('.nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.vista === (vista === 'dentro' ? 'ceu' : vista)));
+  dica.textContent = vista === 'terra' ? 'Role para subir ao céu.' : vista === 'ceu' ? 'Arraste para olhar em volta. Escolha uma constelação.' : 'Role para seguir a linha. Esc volta ao céu.';
+
+  renderer.render(cena, cam); requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

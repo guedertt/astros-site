@@ -1,0 +1,46 @@
+---
+// A regua: Terra lavada e ceu limpo, com acabamento final (design/briefs/regua-terra.md).
+// So este trecho: a Terra a noite coberta de luz; o visitante apaga as cidades; o ceu acende.
+// O desenho mora em src/regua/. Esta pagina e o molde dos proximos trechos: tela fixa, frases em texto de
+// verdade por cima, e a altura da pagina como curso do gesto.
+import Base from '../layouts/Base.astro';
+import '../regua/regua.css';
+import { CONTATO, FRASES_REGUA, LINK_CONVERSA, MARCA } from '../textos/regua';
+---
+
+<Base titulo="Astros" descricao="Astros é um estúdio de websites.">
+  <Fragment slot="cabeca">
+    <!-- pagina de conferencia do trecho: nao e para aparecer em busca -->
+    <meta name="robots" content="noindex" />
+  </Fragment>
+
+  <canvas class="regua-tela" id="regua-tela" aria-hidden="true"></canvas>
+
+  <header class="regua-topo">
+    <h1 class="regua-marca"><img src="/marca/astros-logotipo.svg" alt={MARCA} width="81" height="17" decoding="async" /></h1>
+    <a class="regua-atalho" href={LINK_CONVERSA} target="_blank" rel="noopener">{CONTATO.rotulo}</a>
+  </header>
+
+  <main class="regua-palco">
+    {Object.entries(FRASES_REGUA).map(([chave, texto]) => <p class="regua-frase" data-frase={chave}>{texto}</p>)}
+  </main>
+
+  <!-- A altura da pagina e o curso do apagar. -->
+  <div class="regua-rolagem" aria-hidden="true"></div>
+</Base>
+
+<script>
+  import { iniciarRegua } from '../regua/iniciar';
+  import type { ChaveFraseRegua } from '../textos/regua';
+
+  const raiz = document.documentElement;
+  const frases = {} as Record<ChaveFraseRegua, HTMLElement>;
+  document.querySelectorAll<HTMLElement>('.regua-frase').forEach((p) => { frases[p.dataset.frase as ChaveFraseRegua] = p; });
+
+  // a pagina nasce parada (as duas frases em texto); o desenho assume aqui e devolve se falhar
+  raiz.classList.add('regua-viva');
+  iniciarRegua({ tela: document.getElementById('regua-tela') as HTMLCanvasElement, frases }).catch((erro) => {
+    console.warn('Astros: a regua nao iniciou; a pagina fica com as frases paradas.', erro);
+    raiz.classList.remove('regua-viva', 'regua-pronta');
+  });
+</script>

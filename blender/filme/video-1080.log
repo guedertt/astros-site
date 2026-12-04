@@ -1,0 +1,25 @@
+--- 03:41 render pronto: vídeo A (1080, placas)
+[png @ 000001a95e7a4500] chunk too big
+[vist#0:0/png @ 000001a95b7c2a00] [dec:png @ 000001a95d3bde80] Error submitting packet to decoder: Invalid data found when processing input
+a/forte.mp4: 279 quadros (0 ainda repetidos, 190 com placa), 24.0 MB
+[png @ 0000027fd97c4380] chunk too big
+[vist#0:0/png @ 0000027fd682c7c0] [dec:png @ 0000027fd973df80] Error submitting packet to decoder: Invalid data found when processing input
+a/fraco.mp4: 279 quadros (0 ainda repetidos, 190 com placa), 4.9 MB
+--- 03:41 VIDEO PRONTO
+--- 03:45: vídeo A refeito com o a 89 inteiro
+a/forte.mp4: 279 quadros (0 ainda repetidos, 190 com placa), 24.1 MB
+a/fraco.mp4: 279 quadros (0 ainda repetidos, 190 com placa), 4.9 MB
+--- 03:45 VIDEO PRONTO
+--- 03:50: vídeo A refeito com todos os quadros em RGBA do mesmo tamanho (87-89 tinham saído errados)
+a: 89 quadros passados para RGBA do mesmo tamanho
+a/forte.mp4: 279 quadros (0 ainda repetidos, 190 com placa), 24.2 MB
+a/fraco.mp4: 279 quadros (0 ainda repetidos, 190 com placa), 5.0 MB
+
+real	0m31.552s
+user	0m0.000s
+sys	0m0.000s
+--- 03:50 VIDEO PRONTO
+--- 04:24: vídeo A refeito com as placas 266-278 sem as camadas de nuvem do site (?sem=nuvens não funcionava)
+a: 89 quadros passados para RGBA do mesmo tamanho
+a/forte.mp4: 279 quadros (0 ainda repetidos, 190 com placa), 26.2 MB
+a/fraco.mp4: 279 quadros (0 ainda repetidos, 190 com placa), 5.3 MB

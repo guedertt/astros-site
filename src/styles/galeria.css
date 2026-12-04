@@ -1,0 +1,152 @@
+/* A galeria e a saida: o canvas que assume quando o close termina, o contato sempre a mao, o botao da semente
+   e o caminho de volta. Cores, letra e curvas vem do contrato (@theme em global.css). */
+
+/* por cima do filme, por baixo das frases; so recebe o ponteiro quando a galeria esta ativa */
+.galeria {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100lvh;
+  display: block;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+.na-galeria .galeria {
+  pointer-events: auto;
+}
+.galeria[data-mao="aberta"] {
+  cursor: grab;
+}
+.galeria[data-mao="agarrada"] {
+  cursor: grabbing;
+}
+
+/* O contato: um link de texto no canto, a um clique, de qualquer ponto do site. Aparece junto com a marca
+   (durante o site generico da abertura, a Astros ainda nao esta na tela). Nao e o balao flutuante. */
+.atalho {
+  position: absolute;
+  top: 22px;
+  right: 32px;
+  padding: 6px 0;
+  font-size: 0.875rem;
+  letter-spacing: var(--tracking-legenda);
+  line-height: 1;
+  color: var(--color-poeira);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.8s var(--ease-saida);
+}
+.marca[data-vis] ~ .atalho {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* O caminho de volta: so existe dentro da galeria */
+.voltar {
+  position: absolute;
+  left: 32px;
+  bottom: 28px;
+  padding: 6px 0;
+  font-size: 0.875rem;
+  letter-spacing: var(--tracking-legenda);
+  line-height: 1;
+  color: var(--color-neblina);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s var(--ease-saida);
+}
+.na-galeria .voltar {
+  opacity: 1;
+  pointer-events: auto;
+}
+.voltar:hover {
+  color: var(--color-poeira);
+}
+
+/* O botao da semente: o unico botao do site. A galeria o prende a semente na tela (transform). */
+.saida {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-saida);
+}
+.saida[data-vis] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.pilula {
+  display: inline-block;
+  padding: 14px 28px;
+  border-radius: var(--radius-pilula);
+  background: var(--color-acrecao);
+  color: var(--color-vazio);
+  font-size: 1rem;
+  font-weight: var(--font-weight-legenda);
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.atalho:focus-visible,
+.voltar:focus-visible,
+.pilula:focus-visible {
+  outline: 2px solid var(--color-acrecao);
+  outline-offset: 4px;
+}
+
+/* A historia em texto, para leitor de tela (na tela ela esta escrita no espaco) */
+.historia {
+  position: absolute;
+  left: -9999px;
+}
+
+@media (max-width: 720px) {
+  .atalho {
+    top: 14px;
+    right: 16px;
+  }
+  .voltar {
+    left: 16px;
+    bottom: 20px;
+  }
+}
+
+.sem-transicao .galeria,
+.sem-transicao .atalho,
+.sem-transicao .voltar,
+.sem-transicao .saida {
+  transition: none !important;
+}
+
+/* Sem WebGL (ou sem JavaScript): a historia vira texto corrido e o contato fica a vista. */
+.sem-filme .galeria,
+.sem-filme .voltar,
+.sem-filme .saida {
+  display: none;
+}
+.sem-filme .atalho {
+  position: static;
+  display: inline-block;
+  opacity: 1;
+  pointer-events: auto;
+  margin: 0 0 64px;
+}
+.sem-filme .historia {
+  position: static;
+  max-width: 40em;
+  line-height: 1.6;
+}

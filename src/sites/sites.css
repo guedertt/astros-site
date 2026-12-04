@@ -1,0 +1,175 @@
+/* Os sites e a transicao: a tela de desenho fixa atras, o site generico em HTML na frente no comeco, e a frase
+   por cima. Cores, letra e curvas vem do contrato (@theme em styles/global.css).
+
+   A pagina nasce PARADA (sem JavaScript, sem WebGL, ou se o desenho falhar): marca, link e a frase em texto de
+   verdade sobre um degrade do vazio. So quando o desenho assume (html.sites-viva) o site generico e a tela entram. */
+
+html {
+  background: var(--color-vazio);
+}
+body {
+  margin: 0;
+  min-height: 100lvh;
+  color: var(--color-poeira);
+  font-family: var(--font-sans);
+  background: linear-gradient(180deg, #0b1424 0%, var(--color-vazio) 55%);
+}
+
+.sites-tela,
+.sites-site,
+.sites-rolagem {
+  display: none;
+}
+
+.sites-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 28px 32px 0;
+}
+/* A marca e o logotipo (o eclipse e o O de ASTROS; logo fechada em 2026-11-12, levada ao site em 2026-11-24).
+   O texto continua no alt da imagem: leitor de tela e busca leem ASTROS. */
+.sites-marca img {
+  display: block;
+  width: auto;
+  height: 17px;
+  margin-bottom: -3px; /* o pe das letras fica a 19% do fundo da imagem: alinha com a linha do link */
+}
+.sites-marca {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-corpo);
+  letter-spacing: var(--tracking-marca);
+  line-height: 1;
+}
+/* O contato: um link de texto no canto, a um clique. Nao e o balao flutuante. */
+.sites-atalho {
+  padding: 6px 0;
+  font-size: 0.875rem;
+  letter-spacing: var(--tracking-legenda);
+  line-height: 1;
+  color: var(--color-poeira);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  text-shadow: 0 0 18px rgb(5 7 13 / 0.7);
+}
+.sites-atalho:focus-visible {
+  outline: 2px solid var(--color-acrecao);
+  outline-offset: 4px;
+}
+
+.sites-palco {
+  padding: 96px 32px;
+}
+.sites-frase {
+  margin: 0;
+  max-width: 20em;
+  font-weight: var(--font-weight-display);
+  font-size: clamp(1.625rem, 3.2vw, var(--text-ato));
+  line-height: 1.25;
+  letter-spacing: 0.004em;
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------- o desenho assumiu */
+
+html.sites-viva,
+html.sites-viva body {
+  background: var(--color-vazio);
+}
+/* lvh: a altura nao muda quando a barra do navegador do celular some, entao o quadro nao pula */
+.sites-viva .sites-tela {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100lvh;
+  z-index: 1;
+}
+.sites-viva .sites-rolagem {
+  display: block;
+  width: 1px;
+  height: 460lvh;
+}
+.sites-viva .sites-topo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 1.4s var(--ease-saida);
+}
+.sites-viva .sites-palco {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  pointer-events: none;
+}
+.sites-viva .sites-frase {
+  position: absolute;
+  left: 32px;
+  top: 128px;
+  text-shadow: 0 0 34px rgb(5 7 13 / 0.9), 0 0 12px rgb(5 7 13 / 0.7);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition: opacity 0.9s ease-in, transform 0.9s ease-in;
+}
+.sites-viva .sites-topo[data-vis],
+.sites-viva .sites-frase[data-vis] {
+  opacity: 1;
+  transform: none;
+}
+.sites-viva .sites-frase[data-vis] {
+  transition: opacity 1.8s var(--ease-saida) 0.3s, transform 2.2s var(--ease-saida) 0.3s;
+}
+
+/* O site generico: caixa fixa do tamanho do quadro, esticada em "cobrir" pela escala que o codigo poe em --s.
+   A camera do desenho usa a mesma escala, entao o pixel do HTML e o pixel do 3D coincidem. */
+.sites-viva .sites-site {
+  display: block;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 1440px;
+  height: 900px;
+  transform-origin: 0 0;
+  transform: translate(var(--sx, 0px), var(--sy, 0px)) scale(var(--s, 1));
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+.sites-site picture,
+.sites-site img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* celular: o quadro do site e o de 390x780 (a mesma conta do desenho) */
+@media (max-width: 720px) {
+  .sites-topo {
+    padding: 20px 16px 0;
+  }
+  .sites-viva .sites-frase {
+    left: 16px;
+    top: 96px;
+    right: 16px;
+    font-size: 1.5625rem;
+  }
+  .sites-viva .sites-site {
+    width: 390px;
+    height: 780px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sites-viva .sites-frase,
+  .sites-viva .sites-topo {
+    transition: none;
+  }
+}

@@ -1,0 +1,126 @@
+---
+// A primeira tentativa da abertura nova (2026-11-25), guardada para comparar; a vigente e /abertura (src/abertura/passagem.ts)
+// Conferencia da abertura nova, parte 1 (2026-11-25, VEREDITOS.md): o site falso atras de um vidro que trinca a cada
+// clique ou rolada e desaba no quarto impacto; atras, o escuro com estrelas e a frase. O desenho mora em src/abertura/.
+// Ainda nao esta ligada ao filme do / (o corredor, o quarto e a ligacao com a cidade vem depois, uma parte de cada vez).
+import Base from '../layouts/Base.astro';
+import { FRASE_SITES } from '../textos/sites';
+---
+
+<Base titulo="Astros" descricao="Astros é um estúdio de websites.">
+  <Fragment slot="cabeca">
+    <meta name="robots" content="noindex" />
+  </Fragment>
+  <canvas class="ab-ceu" id="ab-ceu" aria-hidden="true"></canvas>
+  <div class="ab-fundo" id="ab-fundo" aria-hidden="true"></div>
+  <canvas class="ab-vidro" id="ab-vidro" aria-hidden="true"></canvas>
+  <p class="ab-frase" id="ab-frase">{FRASE_SITES}</p>
+</Base>
+
+<style is:global>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  .ab-ceu, .ab-vidro { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .ab-vidro { cursor: default; }
+  /* o fundo do tunel: cinza-escuro, um pouco mais claro no ponto de fuga (como na referencia) */
+  .ab-fundo { position: fixed; inset: 0; opacity: 0; pointer-events: none;
+    background: radial-gradient(ellipse 30% 40% at 52% 47%, rgba(64,58,92,.28) 0%, rgba(30,34,58,.18) 45%, rgba(5,7,13,0) 100%),
+                radial-gradient(ellipse 60% 30% at 30% 70%, rgba(46,140,153,.07) 0%, rgba(5,7,13,0) 70%); }
+  .ab-frase {
+    position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 24px; text-align: center;
+    font-size: 40px; font-weight: 300; color: var(--color-poeira, #E6E1D6); opacity: 0; transition: opacity 1.6s ease;
+    pointer-events: none;
+  }
+  .ab-frase[data-vis] { opacity: 1; }
+  /* no fim alternativo o site trincado fica pequeno acima do meio: a frase desce um pouco para nao encostar nele */
+  .ab-frase.ab-baixa { place-items: end center; padding-bottom: 17vh; }
+  @media (prefers-reduced-motion: reduce) { .ab-frase { transition: none; } }
+</style>
+
+<script>
+  import { criarVidro } from '../abertura/vidro';
+  import { criarTunel, type Tunel } from '../abertura/tunel';
+  import { Vector3 } from 'three';
+
+  const tela = document.getElementById('ab-vidro') as HTMLCanvasElement;
+  const ceu = document.getElementById('ab-ceu') as HTMLCanvasElement;
+  const frase = document.getElementById('ab-frase') as HTMLElement;
+
+  // o ceu atras: estrelas miudas e poucas, de brilhos diferentes (aparece quando o vidro cai)
+  function pintarCeu(): void {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    ceu.width = innerWidth * dpr; ceu.height = innerHeight * dpr;
+    const g = ceu.getContext('2d')!;
+    g.fillStyle = '#000'; g.fillRect(0, 0, ceu.width, ceu.height);
+    let s = 5; const r = (): number => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    for (let i = 0; i < 900; i++) {
+      const b = Math.pow(r(), 3);
+      g.fillStyle = `rgba(${r() < .2 ? '255,224,196' : r() < .3 ? '200,220,255' : '255,255,255'},${.25 + .75 * b})`;
+      const t = (.6 + 1.4 * b) * dpr;
+      g.fillRect(r() * ceu.width, r() * ceu.height, t, t);
+    }
+  }
+  pintarCeu();
+  ceu.style.opacity = '0';
+  ceu.style.transition = 'opacity 2s ease';
+
+  const params = new URLSearchParams(location.search);
+  // ?fim=parede: o fim alternativo (o site trincado recua e encaixa na parede do tunel); sem ele, o vidro desaba
+  const fim = params.get('fim') === 'parede' ? 'parede' : 'cair';
+  const vidro = criarVidro(tela, '/ativos/sites/site-01-pc-2x.webp', fim);
+  let tempoAtual = 0, fimEm = -1;
+  const fundo = document.getElementById('ab-fundo') as HTMLElement;
+  let tunel: Tunel | null = null;
+  if (fim === 'parede') {
+    frase.classList.add('ab-baixa');
+    const vaga = { pos: new Vector3(-1.5, 0.25, -1.2), giro: 1.18, largura: 1.45, altura: 1.45 / 1.6 };
+    tunel = criarTunel([vaga]);
+    vidro.cena.add(tunel.grupo);
+    vidro.vaga = vaga;
+  }
+  vidro.aoDesabar = () => {
+    fimEm = tempoAtual;
+    ceu.style.opacity = '1';
+    if (fim === 'cair') setTimeout(() => frase.toggleAttribute('data-vis', true), 1900);   // so quando os cacos ja passaram
+  };
+  // o fim alternativo, em segundos desde as trincas: o site recua (0 a 2,6); a frase no escuro (1 a 3,6); o tunel
+  // acende em volta, do perto para o longe (3,2 em diante); a camera comeca a recuar pelo corredor (5 em diante)
+  function fimParede(t: number): void {
+    if (!tunel) return;
+    frase.toggleAttribute('data-vis', t > 1 && t < 3.6);
+    const k = Math.min(1, Math.max(0, (t - 3.2) / 1.6));
+    fundo.style.opacity = String(k);
+    ceu.style.opacity = '1';                           // as estrelas ficam: o tunel esta no universo
+    tunel.aparecer(Math.max(0, t - 3.2));
+    const r = Math.max(0, t - 5);
+    vidro.desvioCamera.set(0, 0, r * r * .35 + r * .4);
+  }
+  addEventListener('resize', () => { vidro.medir(); pintarCeu(); });
+
+  // cada clique trinca onde foi; cada rolada (uma por gesto) trinca perto de onde o ponteiro esta; tecla tambem
+  let px = .5, py = .5, ultimaRolada = 0;
+  const bater = (x: number, y: number): void => vidro.bater(x, y);
+  addEventListener('pointermove', (e) => { px = e.clientX / innerWidth; py = 1 - e.clientY / innerHeight; });
+  addEventListener('pointerdown', (e) => bater(e.clientX / innerWidth, 1 - e.clientY / innerHeight));
+  addEventListener('wheel', () => {
+    const agora = performance.now();
+    if (agora - ultimaRolada < 450) return;
+    ultimaRolada = agora;
+    bater(Math.min(.9, Math.max(.1, px + (Math.random() - .5) * .2)), Math.min(.9, Math.max(.1, py + (Math.random() - .5) * .2)));
+  }, { passive: true });
+  addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') bater(.3 + Math.random() * .4, .3 + Math.random() * .4); });
+
+  // conferencia: ?impactos=x,y;x,y... bate nesses pontos ao abrir, e ?t= congela o relogio nesse instante depois do ultimo
+  await vidro.pronto;
+  const lista = (params.get('impactos') ?? '').split(';').filter(Boolean).map((p) => p.split(',').map(Number));
+  const congelado = params.has('t') ? Number(params.get('t')) : null;
+  let t0 = performance.now();
+  if (lista.length) for (const [x, y] of lista) bater(x, y);
+  const quadro = (agora: number): void => {
+    const tempo = (agora - t0) / 1000;
+    tempoAtual = congelado !== null ? Math.min(tempo, congelado) : tempo;
+    if (fimEm >= 0) fimParede(tempoAtual - fimEm);
+    vidro.desenhar(tempoAtual);
+    requestAnimationFrame(quadro);
+  };
+  requestAnimationFrame(quadro);
+</script>

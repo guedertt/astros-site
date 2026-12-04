@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | nascimento de uma estrela (esboço 15)</title>
+<!-- Esboco 15: UM nascimento de estrela, para o Gabriel julgar o GESTO. Rascunho, nao e codigo de producao.
+     Ideia dele (2026-11-10): cada projeto da galeria e o nascimento de uma estrela; o tipo de estrela reflete o processo.
+     Aqui: nascimento por nebulosa, com o Desenrolando. A nuvem escura tapa um fio de gas embolado. A pessoa tira a
+     nuvem em tres pedacos; cada pedaco que sai e um caminho generico descartado no projeto, dito pelo nome. O fio
+     desembola, o ponto denso acende, a estrela sopra o resto e a tela real do site aparece.
+     ?v=1 gesto LIMPAR (arrastar sopra a poeira)   ?v=2 gesto SEGURAR (apertar e manter: a pessoa e a gravidade)
+     ?e=0..4 congela um estado (0 chegada, 1 a 3 pedacos tirados, 4 estrela acesa)   ?print esconde a barra do esboco
+     Teclado: Enter ou Espaco tira o proximo pedaco.
+     Textos: rascunho de agente a partir do design/decisoes.md do Desenrolando. O Gabriel escreve a versao final. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070D; }
+  body { font-family: "Jost", sans-serif; color: #E6E1D6; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #gl.ap { cursor: grabbing; }
+  .marca { position: fixed; top: 28px; left: max(32px, 6vw); margin: 0; font-size: 14px; letter-spacing: .32em; z-index: 4; }
+  #texto { position: fixed; z-index: 3; left: max(32px, 6vw); bottom: 12vh; width: min(37vw, 600px); pointer-events: none; }
+  #projeto { margin: 0 0 14px; font-weight: 500; font-size: 13px; letter-spacing: .08em; color: #9aa0a8; text-shadow: 0 0 10px #05070D; }
+  #frase { margin: 0; font-weight: 300; font-size: clamp(24px, 2.7vw, 40px); line-height: 1.22; text-wrap: balance; opacity: 0; transition: opacity .6s; text-shadow: 0 0 22px #05070D, 0 0 5px #05070D; }
+  #frase.vis { opacity: 1; }
+  #dica { position: fixed; z-index: 3; left: 50%; bottom: 4.5vh; transform: translateX(-50%); margin: 0; font-size: 15px; letter-spacing: .04em; color: #E6E1D6; opacity: 0; transition: opacity 1.2s; pointer-events: none; white-space: nowrap; text-shadow: 0 0 12px #05070D; }
+  #dica.vis { opacity: .85; }
+  #site { position: fixed; z-index: 3; left: max(32px, 6vw); top: 15vh; width: min(40vw, 620px, 52vh); margin: 0; opacity: 0; transform: translateY(14px); transition: opacity 1.8s, transform 1.8s cubic-bezier(.22,1,.36,1); pointer-events: none; }
+  #site.vis { opacity: 1; transform: none; pointer-events: auto; }
+  #site img { display: block; width: 100%; height: auto; border: 1px solid rgba(230,225,214,.18); }
+  #site figcaption { margin-top: 14px; font-size: 15px; letter-spacing: .04em; }
+  #site a { color: #E6E1D6; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+  .esboco { position: fixed; z-index: 5; right: 20px; bottom: 16px; display: flex; gap: 14px; align-items: center; font: 400 12px/1 system-ui, sans-serif; color: #7D838C; }
+  .esboco a { color: #b9bcc2; text-underline-offset: 3px; }
+  .esboco a[aria-current] { color: #E6E1D6; text-decoration: none; border-bottom: 1px solid #F0A04B; padding-bottom: 3px; }
+  a:focus-visible { outline: 2px solid #F0A04B; outline-offset: 3px; }
+  .so-leitor { position: absolute; left: -9999px; }
+  @media (max-width: 720px) {
+    .marca { left: 20px; top: 20px; }
+    #texto { left: 20px; right: 20px; bottom: 9vh; width: auto; }
+    #site { left: 20px; top: 50vh; width: 68vw; }
+    #site figcaption { margin-top: 10px; }
+    .esboco { right: 12px; bottom: 8px; gap: 10px; }
+    #dica { bottom: 5.5vh; }
+  }
+  @media (prefers-reduced-motion: reduce) { #frase, #site, #dica { transition-duration: .01s; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<p class="marca">ASTROS</p>
+<main>
+  <h1 class="so-leitor">Desenrolando: como o site nasceu</h1>
+  <div id="texto">
+    <p id="projeto">Desenrolando, curso de oratória para o ensino médio</p>
+    <p id="frase" aria-live="polite"></p>
+  </div>
+  <figure id="site">
+    <img src="ativos/parte-2/desenrolando.png" alt="Primeira tela do site Desenrolando: o título Já pensou em desenrolar sua fala? ao lado de um mosaico de oito peças" width="1366" height="820">
+    <figcaption><a href="https://desenrolando.cloud" target="_blank" rel="noopener">Abrir desenrolando.cloud</a></figcaption>
+  </figure>
+  <p id="dica" aria-hidden="true"></p>
+</main>
+<nav class="esboco" id="barra" aria-label="Controles do esboço">
+  <span>esboço 15, gesto:</span>
+  <a href="?v=1" id="lk1">limpar</a>
+  <a href="?v=2" id="lk2">segurar</a>
+  <a href="" id="lkR">recomeçar</a>
+</nav>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- parametros da pagina
+const q = new URLSearchParams(location.search);
+const GESTO = q.get('v') === '2' ? 'segurar' : 'limpar';
+const E0 = q.has('e') ? Math.max(0, Math.min(4, +q.get('e') || 0)) : -1;
+const CALMO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (q.has('print')) document.getElementById('barra').hidden = true;
+document.getElementById(GESTO === 'segurar' ? 'lk2' : 'lk1').setAttribute('aria-current', 'true');
+document.getElementById('lkR').href = '?v=' + (GESTO === 'segurar' ? 2 : 1);
+
+// Textos: rascunho. A imagem faz a metafora; a frase diz o que aconteceu no projeto.
+const FRASES = {
+  chegada: 'No começo havia um curso e uma ideia: um fio.',
+  saiu: [
+    'Saíram oito formas soltas, uma por encontro. Eram decoração.',
+    'Saiu a paleta quente, que já era de todo mundo.',
+    'Saiu a espiral no lugar da letra O. Ninguém lia como letra.',
+  ],
+  ficou: 'Ficou um fio só, que começa enrolado e termina reto.',
+};
+const DICA = GESTO === 'segurar' ? 'Aperte e segure' : 'Passe pela nuvem';
+
+// ---------- util
+function semente(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = semente(15);
+const gauss = () => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * rnd()); };
+const h3 = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); };
+const mis = (a, b, t) => a + (b - a) * t;
+function ruido(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  return mis(mis(mis(h3(xi, yi, zi), h3(xi + 1, yi, zi), u), mis(h3(xi, yi + 1, zi), h3(xi + 1, yi + 1, zi), u), v),
+    mis(mis(h3(xi, yi, zi + 1), h3(xi + 1, yi, zi + 1), u), mis(h3(xi, yi + 1, zi + 1), h3(xi + 1, yi + 1, zi + 1), u), v), w);
+}
+const fbm = (x, y, z) => .5 * ruido(x, y, z) + .3 * ruido(x * 2.1, y * 2.1, z * 2.1) + .2 * ruido(x * 4.3, y * 4.3, z * 4.3);
+const suave = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// ---------- cena
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const scene = new THREE.Scene();
+const FOV = 42, TAN = Math.tan(FOV * Math.PI / 360);
+const camera = new THREE.PerspectiveCamera(FOV, 1, .05, 600);
+const uEscala = { value: 1 }, uPuxa = { value: 0 }, uTempo = { value: 0 }, uAcesa = { value: 0 }, uCav = { value: 0 }, uDes = { value: 0 };
+
+const RUIDO = /* glsl */`
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.0*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+  vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+  return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+float fbm3(vec3 p, int oitavas){ float f=0.0,a=0.5; for(int i=0;i<6;i++){ if(i>=oitavas) break; f+=a*snoise(p);p*=2.02;a*=0.5; } return f; }
+`;
+
+// O fundo: o gas da nuvem, visto como um ceu em volta da camera. Mais forte na direcao do nucleo, para a poeira escura fazer silhueta.
+const ceu = new THREE.Mesh(new THREE.SphereGeometry(150, 48, 32), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, depthTest: false,
+  uniforms: { uCentro: { value: new THREE.Vector3(0, 0, -1) }, uAcesa },
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: RUIDO + /* glsl */`
+    varying vec3 vDir; uniform vec3 uCentro; uniform float uAcesa;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    void main(){
+      vec3 d = normalize(vDir);
+      float n = fbm3(d * 1.7 + vec3(3.1, 0., 1.7), 4);
+      float m = fbm3(d * 3.3 - vec3(7., 2., 0.), 4);
+      float fino = fbm3(d * 9., 3);
+      float perto = smoothstep(-.45, .95, dot(d, uCentro));
+      vec3 rosa = vec3(.72,.36,.45), ion = vec3(.18,.55,.60), po = vec3(.58,.44,.34);
+      vec3 gas = mix(ion * .6, rosa, smoothstep(-.25, .45, n));
+      gas = mix(gas, po, smoothstep(.05, .7, m) * .55);
+      float dens = smoothstep(-.5, .5, m + .35 * n) * (.75 + .5 * fino);
+      vec3 cor = vec3(.0196, .027, .051) + gas * dens * (.06 + .94 * perto) * .46;
+      cor += (hash(gl_FragCoord.xy) - .5) * .02;
+      gl_FragColor = vec4(cor, 1.);
+    }`,
+}));
+ceu.renderOrder = -10; ceu.frustumCulled = false; scene.add(ceu);
+
+// estrelas de fundo
+{
+  const N = 2600, p = new Float32Array(N * 3), c = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const z = rnd() * 2 - 1, a = rnd() * 6.2831853, r = Math.sqrt(1 - z * z), b = .25 + .75 * Math.pow(rnd(), 3), az = rnd();
+    p[i * 3] = r * Math.cos(a) * 140; p[i * 3 + 1] = z * 140; p[i * 3 + 2] = r * Math.sin(a) * 140;
+    c[i * 3] = b * (az < .5 ? .81 : 1); c[i * 3 + 1] = b * (az < .5 ? .88 : .93); c[i * 3 + 2] = b * (az < .5 ? 1 : .84);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, depthTest: false }));
+  pts.renderOrder = -9; pts.frustumCulled = false; ceu.add(pts);
+}
+
+const FRAG_SOMA = `varying vec3 vC; void main(){ vec2 c = gl_PointCoord - .5; float d = dot(c, c) * 4.; if (d > 1.) discard; gl_FragColor = vec4(vC * (1. - d), 1.); }`;
+
+// ---------- o fio de gas. Embolado no comeco (A), quase reto no fim (B). Passa pelo nucleo, na origem.
+function curvaB(s, o) { o[0] = 26 * s; o[1] = 3.5 * s + 1.6 * Math.sin(2.4 * s); o[2] = 5 * Math.sin(1.3 * s); }
+function curvaA(s, o) {
+  curvaB(s * .5, o); const e = Math.exp(-(s * s) / (.42 * .42));
+  o[0] += e * (3.2 * Math.sin(21 * s) + 1.4 * (Math.cos(13 * s) - 1));
+  o[1] += e * (2.6 * Math.sin(27 * s) + 1.8 * (Math.cos(17 * s) - 1));
+  o[2] += e * (3.0 * Math.sin(16 * s) + 1.5 * (Math.cos(23 * s) - 1));
+}
+{
+  const NF = 30000, NN = 2600, N = NF + NN;
+  const a = new Float32Array(N * 3), b = new Float32Array(N * 3), cor = new Float32Array(N * 3), tam = new Float32Array(N), al = new Float32Array(N);
+  const A = [0, 0, 0], B = [0, 0, 0];
+  for (let i = 0; i < N; i++) {
+    const nucleo = i >= NF;
+    const s = nucleo ? 0 : (rnd() < .5 ? -1 : 1) * Math.pow(rnd(), 1.4), as = Math.abs(s);
+    const fino = rnd() < .74, sig = nucleo ? .2 : fino ? .045 + .2 * as : .3 + .9 * as;
+    const ox = gauss() * sig, oy = gauss() * sig, oz = gauss() * sig;
+    curvaA(s, A); curvaB(s, B);
+    a[i * 3] = A[0] + ox * (fino ? 1 : 1.4); a[i * 3 + 1] = A[1] + oy * (fino ? 1 : 1.4); a[i * 3 + 2] = A[2] + oz * (fino ? 1 : 1.4);
+    b[i * 3] = B[0] + ox; b[i * 3 + 1] = B[1] + oy; b[i * 3 + 2] = B[2] + oz;
+    // cor ao longo do fio: palido e quente no nucleo, rosa no meio, ion (azul esverdeado) longe
+    const k1 = suave(0, .3, as), k2 = suave(.25, .8, as), br = (fino ? .34 : .13) * (.5 + .5 * rnd());
+    cor[i * 3] = mis(mis(.95, .72, k1), .18, k2) * br; cor[i * 3 + 1] = mis(mis(.72, .36, k1), .55, k2) * br; cor[i * 3 + 2] = mis(mis(.55, .45, k1), .60, k2) * br;
+    tam[i] = (fino ? .05 : .09) * (.7 + .8 * rnd()); al[i] = rnd();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('aB', new THREE.BufferAttribute(b, 3));
+  g.setAttribute('aCor', new THREE.BufferAttribute(cor, 3)); g.setAttribute('aTam', new THREE.BufferAttribute(tam, 1)); g.setAttribute('aR', new THREE.BufferAttribute(al, 1));
+  const fio = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uEscala, uPuxa, uDes, uAcesa },
+    vertexShader: /* glsl */`
+      attribute vec3 aB; attribute vec3 aCor; attribute float aTam; attribute float aR;
+      uniform float uEscala, uPuxa, uDes, uAcesa; varying vec3 vC;
+      void main(){
+        float d = smoothstep(0., 1., clamp(uDes * 1.4 - aR * .4, 0., 1.));
+        vec3 p = mix(position, aB, d) * (1. - .08 * uPuxa);
+        vec4 mv = modelViewMatrix * vec4(p, 1.);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(aTam * uEscala / -mv.z, 1., 12.);
+        vC = aCor + vec3(1., .5, .2) * uAcesa * exp(-length(p) * .55) * .12;
+      }`,
+    fragmentShader: FRAG_SOMA,
+  }));
+  fio.renderOrder = 1; fio.frustumCulled = false; scene.add(fio);
+}
+
+// ---------- o gas solto em volta (da a profundidade e a escala). Quando a estrela acende, ela abre uma bolha nele.
+{
+  const N = 30000, p = new Float32Array(N * 3), cor = new Float32Array(N * 3), tam = new Float32Array(N), al = new Float32Array(N);
+  let i = 0, guarda = 0;
+  while (i < N && guarda++ < N * 30) {
+    const x = gauss() * 20, y = gauss() * 8, z = gauss() * 11, r = Math.hypot(x, y, z);
+    if (r < 1.5 || fbm(x * .11 + 5, y * .11, z * .11) < .47 + .1 * rnd()) continue;
+    p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z;
+    const k = fbm(x * .07, y * .07 + 9, z * .07), br = .1 + .16 * rnd();
+    cor[i * 3] = mis(.18, .72, suave(.4, .6, k)) * br; cor[i * 3 + 1] = mis(.55, .36, suave(.4, .6, k)) * br; cor[i * 3 + 2] = mis(.60, .45, suave(.4, .6, k)) * br;
+    tam[i] = .05 + .09 * rnd(); al[i] = rnd(); i++;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aCor', new THREE.BufferAttribute(cor, 3));
+  g.setAttribute('aTam', new THREE.BufferAttribute(tam, 1)); g.setAttribute('aR', new THREE.BufferAttribute(al, 1));
+  g.setDrawRange(0, i);
+  const gas = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uEscala, uPuxa, uCav },
+    vertexShader: /* glsl */`
+      attribute vec3 aCor; attribute float aTam; attribute float aR;
+      uniform float uEscala, uPuxa, uCav; varying vec3 vC;
+      void main(){
+        vec3 p = position * (1. - .07 * uPuxa);
+        float r = length(p), borda = uCav * (.72 + .28 * aR);
+        p *= max(r, borda) / max(r, 1e-3);
+        float casca = smoothstep(0., 1.5, borda - r);
+        vec4 mv = modelViewMatrix * vec4(p, 1.);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(aTam * uEscala / -mv.z, 1., 10.);
+        vC = aCor * (1. + casca) + vec3(.5, .22, .08) * casca * .12;
+      }`,
+    fragmentShader: FRAG_SOMA,
+  }));
+  gas.renderOrder = 2; gas.frustumCulled = false; scene.add(gas);
+}
+
+// ---------- a camera: uma parada por pedaco de nuvem. A cada pedaco tirado ela gira e chega mais perto.
+const PARADAS = [{ az: -.50, el: .07, D: 15 }, { az: -.05, el: -.10, D: 12.5 }, { az: .42, el: .12, D: 10.5 }, { az: .75, el: .03, D: 8.5 }];
+const dirParada = (k) => { const e = PARADAS[k]; return [Math.sin(e.az) * Math.cos(e.el), Math.sin(e.el), Math.cos(e.az) * Math.cos(e.el)]; };
+
+// ---------- a poeira escura: tres pedacos, cada um na frente de uma parada. E o que a pessoa tira.
+const NP = [16000, 12000, 10000], INI = [0, 16000, 28000], NT = 38000, ALFA = .55;
+const PEDACOS = [
+  { r: 4.8, dx: 0, dy: 0, esc: 1.6 },
+  { r: 4.4, dx: -.9, dy: .8, esc: 1.05 },
+  { r: 4.0, dx: .6, dy: -.9, esc: .85 },
+];
+const casa = new Float32Array(NT * 3), pos = new Float32Array(NT * 3), vel = new Float32Array(NT * 3), fase = new Float32Array(NT);
+const alfa = new Float32Array(NT), estado = new Uint8Array(NT), dono = new Uint8Array(NT);
+let poeira;
+{
+  const cor = new Float32Array(NT * 3), tam = new Float32Array(NT);
+  for (let k = 0; k < 3; k++) {
+    const P = PEDACOS[k], d = dirParada(k), cx = d[0] * P.r + P.dx, cy = d[1] * P.r + P.dy, cz = d[2] * P.r;
+    const bolhas = []; for (let j = 0; j < 7; j++) bolhas.push([cx + gauss() * 1.6 * P.esc, cy + gauss() * 1.6 * P.esc, cz + gauss() * 1.0 * P.esc, (.7 + .6 * rnd()) * P.esc]);
+    let i = INI[k], fim = INI[k] + NP[k], guarda = 0;
+    while (i < fim) {
+      const b = bolhas[(rnd() * 7) | 0], x = b[0] + gauss() * b[3], y = b[1] + gauss() * b[3], z = b[2] + gauss() * b[3] * .7;
+      if (guarda++ < NT * 20 && fbm(x * .55 + k * 7, y * .55, z * .55) < .4 + .12 * rnd()) continue;
+      casa[i * 3] = x; casa[i * 3 + 1] = y; casa[i * 3 + 2] = z; dono[i] = k; fase[i] = rnd() * 6.2831853; alfa[i] = ALFA;
+      const claro = suave(.45, .75, fbm(x * 1.3, y * 1.3 + 4, z * 1.3)) * rnd(), br = .028 + .1 * claro;
+      cor[i * 3] = br * 1.12; cor[i * 3 + 1] = br * .98; cor[i * 3 + 2] = br * .96;
+      tam[i] = .09 + .08 * rnd(); i++;
+    }
+  }
+  pos.set(casa);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aAlfa', new THREE.BufferAttribute(alfa, 1).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aCor', new THREE.BufferAttribute(cor, 3)); g.setAttribute('aTam', new THREE.BufferAttribute(tam, 1));
+  poeira = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uEscala, uPuxa },
+    vertexShader: /* glsl */`
+      attribute vec3 aCor; attribute float aTam; attribute float aAlfa;
+      uniform float uEscala, uPuxa; varying vec3 vC; varying float vA;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position * (1. - .1 * uPuxa), 1.);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(aTam * uEscala / -mv.z, 1., 48.);
+        vC = aCor; vA = aAlfa;
+      }`,
+    fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 c = gl_PointCoord - .5; float d = dot(c, c) * 4.; if (d > 1. || vA <= 0.) discard; gl_FragColor = vec4(vC, vA * (1. - d)); }`,
+  }));
+  poeira.renderOrder = 3; poeira.frustumCulled = false; scene.add(poeira);
+}
+
+// ---------- a estrela: ana laranja. Mesma superficie aprovada da gigante azul (src/cena/estrela.ts), em outra cor.
+// Sem raios, sem coroa, sem anel. Nasce vermelho-escura e esquenta ate o laranja.
+const RAIO_ESTRELA = .6;
+const estrela = new THREE.Mesh(new THREE.SphereGeometry(RAIO_ESTRELA, 64, 48), new THREE.ShaderMaterial({
+  uniforms: { uTempo, uAcesa },
+  vertexShader: `varying vec3 vN; varying vec3 vNv; varying vec3 vV; void main(){ vN = normal; vNv = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: RUIDO + /* glsl */`
+    varying vec3 vN; varying vec3 vNv; varying vec3 vV; uniform float uTempo, uAcesa;
+    void main(){
+      vec3 n = normalize(vN); float t = uTempo;
+      float mu = max(dot(normalize(vNv), normalize(vV)), 0.);
+      float n1 = fbm3(n * 2.4 + vec3(0., t * .07, t * .05), 5);
+      float cel = fbm3(n * 7. - t * .12, 5);
+      float quente = smoothstep(-.4, .6, n1);
+      vec3 sup = mix(vec3(.80,.29,.07), vec3(1.,.76,.44), .2 + .42 * quente);
+      sup *= .9 + .2 * cel;
+      vec3 corre = vec3(t * .035, -t * .02, t * .03);
+      float g1 = pow(abs(snoise(n * 9. + corre + .35 * vec3(n1, cel, -n1))), .4);
+      float g2 = pow(abs(snoise(n * 27. - corre * 1.6)), .4);
+      float g3 = sqrt(abs(snoise(n * 80. + corre * 2.2)));
+      float gran = g1 * (.6 + .4 * g2) * (.8 + .2 * g3);
+      // massa de luz, nao rocha: granulos com pouco contraste e brilho alto (como a gigante azul aprovada)
+      sup = sup * (.76 + .34 * gran) + vec3(1.,.8,.5) * .14 * gran * gran;
+      float limbo = .3 + .7 * pow(mu, .5);
+      vec3 fria = vec3(.42,.06,.02) * (.5 + .7 * cel);
+      gl_FragColor = vec4(mix(fria, sup * 1.6, uAcesa) * limbo, 1.);
+    }`,
+}));
+estrela.visible = false; estrela.renderOrder = 0; scene.add(estrela);
+// um ar raso por fora da borda, da largura de um fio: o unico efeito em volta dela
+const ar = new THREE.Mesh(new THREE.PlaneGeometry(RAIO_ESTRELA * 3, RAIO_ESTRELA * 3), new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uAcesa },
+  vertexShader: `varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `varying vec2 vU; uniform float uAcesa; void main(){ float r = length(vU) * 1.5; float a = exp(-max(r - 1., 0.) / .05) * step(.98, r); gl_FragColor = vec4(vec3(1.,.55,.24) * a * .5 * uAcesa, 1.); }`,
+}));
+ar.visible = false; ar.renderOrder = 0; scene.add(ar);
+
+// ---------- estado
+const est = { limpos: [false, false, false], n: 0, soltos: [0, 0, 0], tLimpo: null, tAceso: null, p: 0, apertado: false, puxa: 0, des: 0, usou: false, painel: false, tGesto: 0, tMove: -9, tPausa: 7 };
+const cam = { az: PARADAS[0].az, el: PARADAS[0].el, D: PARADAS[0].D, nx: 0, ny: 0, mx: 0, my: 0 };
+let tempo = 0, encaixar = true;
+const elFrase = document.getElementById('frase'), elDica = document.getElementById('dica'), elSite = document.getElementById('site');
+elDica.textContent = DICA;
+let relogioFrase;
+function frase(txt, jaJa) {
+  clearTimeout(relogioFrase);
+  if (jaJa) { elFrase.textContent = txt; elFrase.classList.add('vis'); return; }
+  elFrase.classList.remove('vis');
+  relogioFrase = setTimeout(() => { elFrase.textContent = txt; elFrase.classList.add('vis'); }, 640);
+}
+
+function soltar(i, vx, vy, vz) { estado[i] = 1; vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz; est.soltos[dono[i]]++; }
+function tirarPedaco(k, jaJa) {
+  if (est.limpos[k]) return;
+  for (let i = INI[k], fim = INI[k] + NP[k]; i < fim; i++) {
+    if (estado[i]) { if (jaJa) alfa[i] = 0; continue; }
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], r = Math.hypot(x, y, z) || 1, f = 1.1 + 2.6 * rnd();
+    soltar(i, x / r * f + gauss() * .5, y / r * f + gauss() * .5, z / r * f + gauss() * .5);
+    alfa[i] = jaJa ? 0 : ALFA * (1 + .8 * rnd());   // os ultimos graos demoram um pouco mais para sumir
+  }
+  est.limpos[k] = true; est.n++; est.tPausa = tempo + 6;   // tempo para ler a frase antes de o mundo seguir sozinho
+  frase(FRASES.saiu[k], jaJa);
+  if (est.n === 3) est.tLimpo = tempo;
+}
+function proximo() { const k = est.limpos.indexOf(false); if (k >= 0) { tirarPedaco(k); if (GESTO === 'segurar') est.p = Math.max(est.p, [.22, .47, .72][est.n - 1]); } else if (GESTO === 'segurar') est.p = 1; }
+
+// ---------- gesto
+const raio = new THREE.Raycaster(), ndc = new THREE.Vector2(), dirAnt = new THREE.Vector3(); let temAnt = false;
+const RAIO_SOPRO = 1.25;
+function ponteiro(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); if (e.pointerType === 'mouse') { est.tMove = tempo; if (!CALMO) { cam.mx = ndc.x; cam.my = ndc.y; } } }
+canvas.addEventListener('pointerdown', (e) => { est.apertado = true; temAnt = false; canvas.classList.add('ap'); canvas.setPointerCapture(e.pointerId); ponteiro(e); });
+canvas.addEventListener('pointermove', ponteiro);
+const soltou = () => { est.apertado = false; canvas.classList.remove('ap'); };
+canvas.addEventListener('pointerup', soltou); canvas.addEventListener('pointercancel', soltou);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLAnchorElement)) { e.preventDefault(); proximo(); } });
+
+function soprar(dt) {
+  raio.setFromCamera(ndc, camera);
+  const o = raio.ray.origin, d = raio.ray.direction, R2 = RAIO_SOPRO * RAIO_SOPRO;
+  let mx = 0, my = 0, mz = 0;
+  if (temAnt) { mx = (d.x - dirAnt.x) / dt; my = (d.y - dirAnt.y) / dt; mz = (d.z - dirAnt.z) / dt; }
+  dirAnt.copy(d); temAnt = true;
+  let algum = false;
+  for (let i = 0; i < NT; i++) {
+    if (estado[i]) continue;
+    const j = i * 3, vx = pos[j] - o.x, vy = pos[j + 1] - o.y, vz = pos[j + 2] - o.z, tp = vx * d.x + vy * d.y + vz * d.z;
+    if (tp <= 0) continue;
+    const px = vx - d.x * tp, py = vy - d.y * tp, pz = vz - d.z * tp, d2 = px * px + py * py + pz * pz;
+    if (d2 >= R2) continue;
+    const dist = Math.sqrt(d2) || 1e-3, f = 1 - dist / RAIO_SOPRO;
+    if (rnd() > f * 1.3 + .12) continue;                       // borda rala: o sopro nao corta um circulo duro
+    const k = 1.4 * f + .5, arr = Math.min(tp * .22, 3);       // arr: a poeira vai junto com o movimento da mao
+    soltar(i, px / dist * k + d.x * .9 + Math.max(-5, Math.min(5, mx * arr)), py / dist * k + d.y * .9 + Math.max(-5, Math.min(5, my * arr)), pz / dist * k + d.z * .9 + Math.max(-5, Math.min(5, mz * arr)));
+    algum = true;
+  }
+  if (algum) est.usou = true;
+}
+// Regra do Gabriel (2026-11-10): nao e jogo, nao ha objetivo. O mundo anda sozinho: a nuvem se desfaz devagar
+// mesmo sem ninguem tocar (uns 90 s ate a estrela acender). A mao so afeta o mundo: onde ela passa, a poeira sai antes.
+function erodir(dt) {
+  const k = est.limpos.indexOf(false); if (k < 0 || tempo < est.tPausa) return;
+  let n = NP[k] * .42 / 22 * dt; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0);
+  for (let c = 0; c < n; c++) {
+    const i = INI[k] + ((rnd() * NP[k]) | 0); if (estado[i]) continue;
+    const j = i * 3, r = Math.hypot(pos[j], pos[j + 1], pos[j + 2]) || 1, f = .5 + .8 * rnd();
+    soltar(i, pos[j] / r * f + gauss() * .3, pos[j + 1] / r * f + gauss() * .3, pos[j + 2] / r * f + gauss() * .3);
+  }
+}
+
+// ---------- estados congelados para print
+if (E0 >= 0) {
+  for (let k = 0; k < Math.min(E0, 3); k++) tirarPedaco(k, true);
+  if (E0 === 0) frase(FRASES.chegada, true);
+  if (E0 >= 4) { est.tLimpo = -100; est.tAceso = -60; est.p = 1; frase(FRASES.ficou, true); }
+  est.p = Math.max(est.p, [0, .22, .47, .72, 1][E0]); est.des = E0 >= 3 ? 1 : E0 / 3; est.usou = E0 > 0;
+} else {
+  setTimeout(() => frase(FRASES.chegada), 900);
+}
+
+// ---------- quadro
+function tamanho() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  uEscala.value = h * renderer.getPixelRatio() / (2 * TAN); encaixar = true;
+}
+addEventListener('resize', tamanho); tamanho();
+
+const tmpD = new THREE.Vector3(), tmpU = new THREE.Vector3(), alvo = new THREE.Vector3();
+let antes = performance.now() / 1000;
+function quadro() {
+  const agora = performance.now() / 1000, dt = Math.min(Math.max(agora - antes, .001), .05); antes = agora; tempo += dt;
+  const retrato = camera.aspect < .8;
+  uTempo.value = tempo;
+
+  // gesto
+  if (est.tAceso === null && E0 < 0) {
+    if (GESTO === 'limpar') {
+      // com mouse basta passar pela nuvem (sem apertar); no toque, arrastar
+      if (est.apertado || tempo - est.tMove < .12) soprar(dt);
+      erodir(dt);
+      for (let k = 0; k < 3; k++) if (!est.limpos[k] && est.soltos[k] > NP[k] * .42) tirarPedaco(k);
+    } else {
+      if (est.apertado) { est.p = Math.min(1, est.p + dt / 10); est.usou = true; }
+      else if (tempo > est.tPausa) est.p = Math.min(1, est.p + dt / 90);
+      [.22, .47, .72].forEach((lim, k) => { if (est.p >= lim && !est.limpos[k]) tirarPedaco(k); });
+    }
+  }
+  est.puxa += ((GESTO === 'segurar' && est.apertado && est.tAceso === null ? 1 : 0) - est.puxa) * (1 - Math.exp(-dt * 2.2));
+  uPuxa.value = est.puxa;
+  if (est.apertado) est.tGesto = tempo;
+
+  // o fio desembola conforme a nuvem sai
+  const alvoDes = GESTO === 'segurar' ? Math.min(est.p / .95, 1) : est.n / 3;
+  est.des += (alvoDes - est.des) * (encaixar ? 1 : 1 - Math.exp(-dt * .55)); uDes.value = est.des;
+
+  // acender
+  const congelado = E0 === 3;
+  if (est.tLimpo !== null && est.tAceso === null && !congelado && tempo - est.tLimpo > 4.5 && (GESTO === 'limpar' || est.p >= 1)) { est.tAceso = tempo; frase(FRASES.ficou); }
+  const tA = est.tAceso === null ? -1 : tempo - est.tAceso;
+  if (tA >= 0) {
+    estrela.visible = ar.visible = true;
+    const ac = suave(0, 3.5, tA); uAcesa.value = ac;
+    const s = mis(.3, 1, suave(0, 2.6, tA)); estrela.scale.setScalar(s); ar.scale.setScalar(s);
+    const c = Math.min(tA / 7, 1); uCav.value = 9 * (1 - Math.pow(1 - c, 3));
+    if (!est.painel && tA > 8) { est.painel = true; elSite.classList.add('vis'); }
+  }
+
+  // poeira: a que esta no lugar respira; a que foi solta se afasta e some
+  const P = poeira.geometry.attributes.position, A = poeira.geometry.attributes.aAlfa;
+  let mexeu = false;
+  for (let i = 0; i < NT; i++) {
+    const j = i * 3;
+    if (!estado[i]) { pos[j] = casa[j] + Math.sin(tempo * .35 + fase[i]) * .05; pos[j + 1] = casa[j + 1] + Math.cos(tempo * .28 + fase[i] * 1.7) * .05; mexeu = true; }
+    else if (alfa[i] > 0) { vel[j] *= .988; vel[j + 1] *= .988; vel[j + 2] *= .988; pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt; alfa[i] -= dt * .5; mexeu = true; }
+  }
+  if (mexeu) { P.needsUpdate = true; A.needsUpdate = true; }
+
+  // camera
+  const kPar = est.n >= 3 ? 3 : est.limpos.indexOf(false), par = PARADAS[kPar];
+  const fim = suave(4, 10, tA);                                   // depois de acesa, fecha na estrela
+  const longe = retrato ? 1.5 : 1;
+  const aAz = mis(par.az, .95, fim), aEl = mis(par.el, 0, fim), aD = mis(par.D * longe, retrato ? 2.6 : 2.15, fim) * (1 - .05 * est.puxa);
+  const aNx = (retrato ? 0 : .5) * fim, aNy = (retrato ? .62 : -.15) * fim;
+  const k = encaixar ? 1 : 1 - Math.exp(-dt * (CALMO ? 8 : 1.05));
+  cam.az += (aAz - cam.az) * k; cam.el += (aEl - cam.el) * k; cam.D += (aD - cam.D) * k; cam.nx += (aNx - cam.nx) * k; cam.ny += (aNy - cam.ny) * k;
+  encaixar = false;
+  const solto = 1 - fim, vago = CALMO ? 0 : Math.sin(tempo * .11) * .035;
+  const az = cam.az + (cam.mx * .07 + vago) * solto, el = cam.el + (-cam.my * .05) * solto;
+  camera.position.set(cam.D * Math.sin(az) * Math.cos(el), cam.D * Math.sin(el), cam.D * Math.cos(az) * Math.cos(el));
+  camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+  // a estrela sai do centro da tela no fim: olhar para um ponto ao lado dela
+  tmpD.setFromMatrixColumn(camera.matrixWorld, 0); tmpU.setFromMatrixColumn(camera.matrixWorld, 1);
+  alvo.set(0, 0, 0).addScaledVector(tmpD, -cam.nx * cam.D * TAN * camera.aspect).addScaledVector(tmpU, -cam.ny * cam.D * TAN);
+  camera.lookAt(alvo); camera.updateMatrixWorld();
+  ceu.position.copy(camera.position);
+  ceu.material.uniforms.uCentro.value.copy(camera.position).multiplyScalar(-1).normalize();
+  ar.quaternion.copy(camera.quaternion);
+
+  // dica do gesto: aparece no comeco e volta se a pessoa parar no meio
+  const mostra = est.tAceso === null && E0 < 0 && tempo > 2.8 && (!est.usou || tempo - est.tGesto > 7) && !(est.tLimpo !== null && GESTO === 'limpar');
+  elDica.classList.toggle('vis', mostra);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

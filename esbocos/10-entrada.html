@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | entrada (esboço 10)</title>
+<!-- Esboco 10: so a ENTRADA e a passagem para o ceu, em 3 versoes. Sem Three.js, de proposito:
+     a pergunta aqui e "como a entrada se comporta", nao "como ela fica bonita".
+     ?v=a  os vicios acendem sozinhos ate a pagina queimar; o que sobra vira luz de cidade
+     ?v=b  a camera se afasta: o site e um entre milhares iguais, e juntos sao a cidade acesa
+     ?v=c  e o visitante que apaga o site generico, peca por peca, e o ceu estava atras
+     ?t=3.2 congela o relogio (para print)   ?limpo=0.5 forca o quanto o ceu ja limpou   ?print esconde os botoes -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070D; }
+  body { font-family: "Jost", sans-serif; color: #E6E1D6; touch-action: none; }
+  #ceu { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- o template falso (generico de proposito: fonte de sistema, azul padrao) ---------- */
+  #folha {
+    position: fixed; inset: 0; overflow: hidden; background: #fff; color: #0f172a;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    transform-origin: 50% 50%; will-change: transform, opacity, filter;
+  }
+  .pg-nav { display: flex; align-items: center; justify-content: space-between; padding: 14px clamp(16px, 4vw, 48px); border-bottom: 1px solid #e5e7eb; }
+  .pg-logo { font-weight: 800; font-size: 18px; color: #2563eb; }
+  .pg-links { display: flex; gap: 22px; font-size: 14px; color: #475569; }
+  .pg-orc { background: #2563eb; color: #fff; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 600; }
+  .pg-hero { text-align: center; padding: clamp(20px, 6vh, 64px) 16px clamp(14px, 3vh, 32px); }
+  .pg-tit { font-size: clamp(26px, 4.4vw, 54px); line-height: 1.1; font-weight: 800; margin: 0 auto; max-width: 16ch; }
+  .pg-sub { font-size: clamp(14px, 1.5vw, 19px); color: #475569; max-width: 52ch; margin: 14px auto 22px; }
+  .pg-bts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .pg-b1, .pg-b2 { border-radius: 8px; padding: 12px 22px; font-weight: 700; font-size: 15px; }
+  .pg-b1 { background: #2563eb; color: #fff; }
+  .pg-b2 { border: 2px solid #2563eb; color: #2563eb; }
+  .pg-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; max-width: 980px; margin: clamp(10px, 3vh, 30px) auto 0; padding: 0 16px; }
+  .pg-card { border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.1); padding: 18px; text-align: center; }
+  .pg-card i { display: block; width: 42px; height: 42px; border-radius: 50%; background: #dbeafe; margin: 0 auto 10px; }
+  .pg-card b { display: block; font-size: 16px; }
+  .pg-card span { font-size: 13px; color: #64748b; }
+  .pg-num { text-align: center; margin-top: clamp(10px, 3vh, 30px); font-size: clamp(20px, 3vw, 34px); font-weight: 800; color: #2563eb; }
+  .pg-num small { display: block; font-size: 13px; font-weight: 500; color: #64748b; }
+  .pg-faixa-logos { display: flex; gap: 26px; justify-content: center; margin-top: clamp(8px, 2.4vh, 24px); }
+  .pg-faixa-logos span { width: 84px; height: 22px; border-radius: 4px; background: #e2e8f0; }
+  @media (max-width: 720px) {
+    .pg-links { display: none; }
+    .pg-cards { grid-template-columns: 1fr; gap: 10px; }
+    .pg-card { padding: 12px; }
+    .pg-card i { display: none; }
+    .pg-faixa-logos span { width: 56px; }
+  }
+
+  /* versao A: os vicios, que acendem um por um */
+  .v { position: absolute; opacity: 0; transform: translateY(14px) scale(.96); transition: opacity .22s, transform .22s; pointer-events: none; }
+  .v.on { opacity: 1; transform: none; }
+  .v-faixa { top: 0; left: 0; right: 0; background: #facc15; color: #111; font-weight: 800; font-size: 14px; text-align: center; padding: 9px; }
+  .v-cookie { left: 0; right: 0; bottom: 0; background: #0f172a; color: #fff; font-size: 13px; padding: 14px 18px; display: flex; gap: 14px; align-items: center; justify-content: center; }
+  .v-cookie b { background: #fff; color: #0f172a; border-radius: 6px; padding: 6px 12px; }
+  .v-whats { right: 18px; bottom: 74px; width: 62px; height: 62px; border-radius: 50%; background: #25d366; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .v-whats.on { animation: pula .6s infinite alternate ease-in-out; }
+  @keyframes pula { to { transform: translateY(-12px); } }
+  .v-toast { left: 18px; bottom: 74px; background: #fff; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 12px 16px; font-size: 13px; max-width: 250px; }
+  .v-chat { right: 18px; bottom: 150px; background: #2563eb; color: #fff; border-radius: 16px 16px 4px 16px; padding: 10px 14px; font-size: 14px; }
+  .v-popup { inset: 0; background: rgba(15,23,42,.55); display: grid; place-items: center; }
+  .v-popup div { background: #fff; border-radius: 16px; padding: 26px; width: min(420px, 86vw); text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .v-popup h2 { margin: 0 0 8px; font-size: 24px; }
+  .v-popup p { margin: 0 0 14px; color: #475569; font-size: 14px; }
+  .v-popup u { display: block; text-decoration: none; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; color: #94a3b8; font-size: 14px; margin-bottom: 10px; text-align: left; }
+  .v-popup b { display: block; background: #ef4444; color: #fff; border-radius: 8px; padding: 12px; }
+
+  /* versao C: cada peca apaga como lampada */
+  .lamp { transition: opacity .12s; }
+  .lamp.off { animation: apaga .5s forwards; }
+  @keyframes apaga { 0% { opacity: 1; } 18% { opacity: .2; } 34% { opacity: .9; } 55% { opacity: .1; } 100% { opacity: 0; } }
+  .lamp.aviso { animation: aviso .5s; }
+  @keyframes aviso { 0%, 100% { opacity: 1; } 30% { opacity: .25; } 55% { opacity: 1; } 75% { opacity: .45; } }
+
+  /* ---------- o que e da Astros ---------- */
+  .marca { position: fixed; top: 28px; left: 32px; margin: 0; font-size: 14px; letter-spacing: .32em; font-weight: 400; opacity: 0; transition: opacity 1.2s; }
+  .frase { position: fixed; left: 32px; right: 32px; bottom: 20vh; margin: 0; font-weight: 300; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.25; max-width: 16em; }
+  .frase span { display: block; opacity: 0; transform: translateY(8px); transition: opacity 1.4s cubic-bezier(.22,1,.36,1), transform 1.4s cubic-bezier(.22,1,.36,1); }
+  .vis { opacity: 1 !important; transform: none !important; }
+  @media (max-width: 720px) { .marca { left: 16px; top: 20px; } .frase { left: 16px; right: 16px; bottom: 14vh; } }
+
+  /* botoes do esboco (ferramenta, nao e do site) */
+  .ferr { position: fixed; top: 10px; right: 10px; z-index: 9; display: flex; gap: 6px; font: 500 12px/1 system-ui, sans-serif; opacity: .75; }
+  .ferr a { background: rgba(20,24,34,.85); color: #E6E1D6; text-decoration: none; padding: 8px 10px; border-radius: 6px; border: 1px solid #3a3f4a; }
+  .ferr a[aria-current] { background: #E6E1D6; color: #05070D; }
+  .ferr a:focus-visible { outline: 2px solid #F0A04B; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .v, .frase span, .marca { transition-duration: .01s; } .v-whats.on, .lamp.off, .lamp.aviso { animation-duration: .01s; } }
+</style>
+</head>
+<body>
+<canvas id="ceu" aria-hidden="true"></canvas>
+
+<div id="folha" aria-hidden="true" inert>
+  <div class="pg-nav lamp"><span class="pg-logo">SuaAgência</span><span class="pg-links"><span>Início</span><span>Serviços</span><span>Sobre</span><span>Blog</span><span>Contato</span></span><span class="pg-orc">Orçamento grátis</span></div>
+  <div class="pg-hero">
+    <p class="pg-tit lamp">Potencialize seu negócio com um site profissional</p>
+    <p class="pg-sub lamp">Soluções digitais completas e inovadoras para alavancar seus resultados e levar sua empresa ao próximo nível.</p>
+    <div class="pg-bts"><span class="pg-b1 lamp">Saiba mais</span><span class="pg-b2 lamp">Fale conosco</span></div>
+  </div>
+  <div class="pg-cards">
+    <div class="pg-card lamp"><i></i><b>Sites</b><span>Modernos e responsivos</span></div>
+    <div class="pg-card lamp"><i></i><b>Marketing</b><span>Estratégias que convertem</span></div>
+    <div class="pg-card lamp"><i></i><b>SEO</b><span>Primeira página do Google</span></div>
+  </div>
+  <p class="pg-num lamp">+500 <small>clientes satisfeitos</small></p>
+  <div class="pg-faixa-logos lamp"><span></span><span></span><span></span><span></span></div>
+
+  <div class="v v-faixa">ÚLTIMAS VAGAS! Oferta termina em 04:59</div>
+  <div class="v v-cookie">Usamos cookies para melhorar sua experiência. <b>Aceitar</b></div>
+  <div class="v v-whats"></div>
+  <div class="v v-toast">Carlos, de São Paulo, acabou de contratar um site.</div>
+  <div class="v v-chat">Olá! Posso ajudar?</div>
+  <div class="v v-popup"><div><h2>Espere!</h2><p>Ganhe 10% de desconto no seu site.</p><u>Seu melhor e-mail</u><b>Quero meu desconto</b></div></div>
+</div>
+
+<main>
+  <p class="marca" id="marca">ASTROS</p>
+  <h1 class="frase"><span id="fa">Estrelas não pedem para serem vistas.</span><span id="fb">Apenas são.</span></h1>
+</main>
+
+<nav class="ferr" id="ferr" aria-label="Versões do esboço">
+  <a href="?v=a" data-v="a">A</a><a href="?v=b" data-v="b">B</a><a href="?v=c" data-v="c">C</a><a href="" id="rep">Repetir</a>
+</nav>
+
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var V = (q.get('v') || 'a').toLowerCase();
+  if ('abc'.indexOf(V) < 0) V = 'a';
+  var reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var tFixo = q.has('t') ? parseFloat(q.get('t')) : null;
+  var limpoFixo = q.has('limpo') ? parseFloat(q.get('limpo')) : null;
+  var FIM = V === 'a' ? 6.6 : V === 'b' ? 6.4 : 0;
+  if (reduz && tFixo === null && V !== 'c') tFixo = FIM;      // movimento reduzido: vai direto ao estado final
+
+  var ferr = document.getElementById('ferr');
+  if (q.has('print')) ferr.style.display = 'none';
+  [].forEach.call(ferr.querySelectorAll('[data-v]'), function (a) { if (a.dataset.v === V) a.setAttribute('aria-current', 'true'); });
+  document.getElementById('rep').href = '?v=' + V;
+  addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === '1' || k === '2' || k === '3') location.search = '?v=' + 'abc'[+k - 1];
+    if (k === 'r') location.search = '?v=' + V;
+    if (k === 'arrowdown' || k === 'pagedown' || k === ' ') gesto(innerHeight * 0.25);
+  });
+
+  var folha = document.getElementById('folha'), cv = document.getElementById('ceu'), ctx = cv.getContext('2d');
+  var marca = document.getElementById('marca'), fa = document.getElementById('fa'), fb = document.getElementById('fb');
+  var W = 0, H = 0, DPR = 1;
+  function medir() {
+    DPR = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  medir(); addEventListener('resize', medir);
+
+  function clamp(x, a, b) { return Math.max(a === undefined ? 0 : a, Math.min(b === undefined ? 1 : b, x)); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function suave(a, b, x) { var u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); }
+  function vaivem(u) { return u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+  function sorteio(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  // ---------- o ceu: sempre o mesmo a cada visita ----------
+  var r = sorteio(1972), estrelas = [], luzes = [], i;
+  for (i = 0; i < 900; i++) estrelas.push({ x: r(), y: Math.pow(r(), 1.15) * 0.9, m: r(), s: 0.6 + r() * 1.3, f: r() * 6.28 });
+  for (i = 0; i < 190; i++) luzes.push({ x: r(), y: 0.86 + 0.125 * Math.pow(r(), 0.7), s: 0.8 + r() * 1.9, k: 0, q: r() < 0.82, f: r() * 6.28 });
+  luzes.forEach(function (l) { l.k = clamp(l.x * 0.7 + r() * 0.3); });   // a cidade apaga em onda, da esquerda para a direita
+
+  // ---------- gesto do visitante ----------
+  var acum = 0, limpo = 0, pronto = false, ultimoY = null, ultimoP = null;
+  function gesto(d) { if (pronto) acum += Math.abs(d); }
+  addEventListener('wheel', function (e) { gesto(e.deltaY); }, { passive: true });
+  addEventListener('touchstart', function (e) { ultimoY = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchmove', function (e) { var y = e.touches[0].clientY; if (ultimoY !== null) gesto((y - ultimoY) * 1.6); ultimoY = y; }, { passive: true });
+  addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    if (ultimoP) gesto(Math.hypot(e.clientX - ultimoP[0], e.clientY - ultimoP[1]) * 0.3);
+    ultimoP = [e.clientX, e.clientY];
+  });
+
+  // ---------- versao A: os vicios ----------
+  var VICIOS = [['.v-faixa', 1.6], ['.v-cookie', 2.1], ['.v-whats', 2.6], ['.v-toast', 3.0], ['.v-chat', 3.4], ['.v-popup', 3.8]];
+  VICIOS.forEach(function (v) { v[0] = folha.querySelector(v[0]); });
+  var fosf = null;                                   // de onde cada luz que sobra saiu
+  function medirFosfenos() {
+    var alvos = folha.querySelectorAll('.pg-orc, .pg-tit, .pg-b1, .pg-b2, .pg-card, .pg-num, .v-faixa, .v-cookie b, .v-whats, .v-toast, .v-chat, .v-popup b');
+    fosf = [].map.call(alvos, function (el, n) {
+      var b = el.getBoundingClientRect();
+      return { x: (b.left + b.width / 2) / W, y: (b.top + b.height / 2) / H, t: Math.min(b.width, b.height) / 2, alvo: (n * 13) % luzes.length, d: (n % 5) * 0.06 };
+    });
+  }
+
+  // ---------- versao C: lampadas ----------
+  var lamps = [].slice.call(folha.querySelectorAll('.lamp')), ultimoAviso = 0;
+
+  // ---------- desenho ----------
+  function grade(s, k) {                              // versao B: milhares de sites iguais
+    var gap = 1.14, cw = W * s, ch = H * s, px = cw * gap, py = ch * gap;
+    var achata = lerp(1, 0.13, k), alfa = 1 - suave(0.3, 0.95, k);
+    if (alfa <= 0) return;
+    var nx = Math.ceil(W / px / 2) + 1, ny = Math.ceil(H / py / 2) + 1, ix, iy;
+    var centroOculto = folha.style.display !== 'none' && parseFloat(folha.style.opacity || 1) > 0.5;
+    for (iy = -ny; iy <= ny; iy++) for (ix = -nx; ix <= nx; ix++) {
+      if (centroOculto && ix === 0 && iy === 0) continue;
+      var x = W / 2 + ix * px - cw / 2, y = H / 2 + iy * py - ch / 2;
+      var y2 = H - (H - y) * achata, h2 = Math.max(1, ch * achata);
+      ctx.globalAlpha = alfa;
+      if (k > 0.02) {                                 // subindo o olhar: cada site encolhe ate virar um ponto de luz
+        var lado = Math.max(1.6, lerp(cw, cw * 0.28, suave(0, 0.5, k)));
+        ctx.fillStyle = 'rgb(255,' + Math.round(lerp(248, 211, k)) + ',' + Math.round(lerp(252, 160, k)) + ')';
+        ctx.fillRect(x + cw / 2 - lado / 2, y2 + h2 / 2 - Math.min(lado, h2) / 2, lado, Math.max(1.2, Math.min(lado, h2)));
+        continue;
+      }
+      ctx.fillStyle = '#f6f8fc';
+      ctx.fillRect(x, y2, cw, h2);
+      if (cw > 46 && k < 0.02) {                      // de perto da para ver que sao o MESMO site
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(x + cw * 0.04, y + ch * 0.035, cw * 0.1, ch * 0.03); ctx.fillRect(x + cw * 0.84, y + ch * 0.025, cw * 0.12, ch * 0.05);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(x + cw * 0.27, y + ch * 0.17, cw * 0.46, ch * 0.05); ctx.fillRect(x + cw * 0.32, y + ch * 0.235, cw * 0.36, ch * 0.05);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(x + cw * 0.3, y + ch * 0.32, cw * 0.4, ch * 0.02);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(x + cw * 0.38, y + ch * 0.39, cw * 0.11, ch * 0.05); ctx.fillRect(x + cw * 0.51, y + ch * 0.39, cw * 0.11, ch * 0.05);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(x + cw * 0.18, y + ch * 0.53, cw * 0.2, ch * 0.16); ctx.fillRect(x + cw * 0.4, y + ch * 0.53, cw * 0.2, ch * 0.16); ctx.fillRect(x + cw * 0.62, y + ch * 0.53, cw * 0.2, ch * 0.16);
+      } else if (cw > 18 && k < 0.02) { ctx.fillStyle = '#2563eb'; ctx.fillRect(x + cw * 0.38, y + ch * 0.39, cw * 0.24, ch * 0.06); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function ceu(t, cidade, fos) {
+    var retrato = H > W, L = limpo;
+    // clarao: a luz da cidade lava o ceu inteiro, mais forte embaixo
+    var forca = cidade * Math.pow(1 - L, 1.3);
+    if (forca > 0.002) {
+      var g = ctx.createLinearGradient(0, H, 0, 0);
+      g.addColorStop(0, 'rgba(205,140,96,' + (0.62 * forca) + ')');
+      g.addColorStop(0.35, 'rgba(150,108,96,' + (0.34 * forca) + ')');
+      g.addColorStop(0.75, 'rgba(92,84,96,' + (0.2 * forca) + ')');
+      g.addColorStop(1, 'rgba(60,60,76,' + (0.14 * forca) + ')');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    // estrelas: as mais fortes primeiro, de cima para baixo
+    var j, e, lim, a;
+    for (j = 0; j < estrelas.length; j++) {
+      e = estrelas[j];
+      var local = clamp(L * 1.35 - 0.35 * e.y / 0.9);
+      lim = 0.988 * (1 - local) * (cidade > 0 || V === 'c' ? 1 : 0);
+      a = clamp((e.m - lim) / 0.05) * (0.3 + 0.7 * e.m) * (0.45 + 0.55 * local) * (0.85 + 0.15 * Math.sin(t * 1.7 + e.f));
+      if (V !== 'c') a *= suave(0, 0.25, cidade);
+      if (a < 0.02) continue;
+      ctx.globalAlpha = a; ctx.fillStyle = e.m > 0.9 ? '#CFE0FF' : '#E6E1D6';
+      ctx.fillRect(e.x * W, e.y * H, e.s, e.s);
+    }
+    // a gigante azul so aparece quando o ceu limpa
+    var ag = suave(0.62, 1, L);
+    if (ag > 0.01) {
+      var gx = retrato ? W * 0.5 : W * 0.7, gy = retrato ? H * 0.3 : H * 0.42, gr = Math.min(W, H) * 0.075;
+      var rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr * 2.6);
+      rg.addColorStop(0, 'rgba(207,224,255,' + ag + ')'); rg.addColorStop(0.3, 'rgba(62,111,209,' + (0.85 * ag) + ')');
+      rg.addColorStop(0.42, 'rgba(62,111,209,' + (0.16 * ag) + ')'); rg.addColorStop(1, 'rgba(62,111,209,0)');
+      ctx.globalAlpha = 1; ctx.fillStyle = rg; ctx.fillRect(gx - gr * 3, gy - gr * 3, gr * 6, gr * 6);
+    }
+    // as luzes da cidade, que sao o que sobrou dos sites
+    for (j = 0; j < luzes.length; j++) {
+      var l = luzes[j], al = cidade * (1 - suave(l.k - 0.08, l.k + 0.02, L)) * (0.75 + 0.25 * Math.sin(t * 3 + l.f));
+      if (al < 0.02) continue;
+      ctx.fillStyle = l.q ? '#FFD3A0' : '#F3F1FF';
+      ctx.globalAlpha = al * 0.22; ctx.beginPath(); ctx.arc(l.x * W, l.y * H, l.s * 4, 0, 6.3); ctx.fill();
+      ctx.globalAlpha = al; ctx.fillRect(l.x * W - l.s / 2, l.y * H - l.s / 2, l.s, l.s);
+    }
+    // versao A: cada peca do site vira uma luz e desce para o horizonte
+    if (fos && fosf) for (j = 0; j < fosf.length; j++) {
+      var p = fosf[j], u = vaivem(clamp((fos - p.d) / (1 - p.d))), d = luzes[p.alvo];
+      if (u >= 1) continue;
+      var x = lerp(p.x, d.x, u) * W, y = lerp(p.y, d.y, u) * H, raio = lerp(Math.min(p.t, 13), 1.5, u);
+      var br = ctx.createRadialGradient(x, y, 0, x, y, raio * 3);          // brasa mole, sem borda
+      br.addColorStop(0, 'rgba(255,224,180,.95)'); br.addColorStop(0.3, 'rgba(255,196,140,.5)'); br.addColorStop(1, 'rgba(255,180,120,0)');
+      ctx.globalAlpha = 1; ctx.fillStyle = br; ctx.fillRect(x - raio * 3, y - raio * 3, raio * 6, raio * 6);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  var T0 = performance.now(), antes = T0;
+  function quadro(agora) {
+    var t = tFixo !== null ? tFixo : (agora - T0) / 1000, dt = Math.min(0.05, (agora - antes) / 1000); antes = agora;
+    var cidade = 0, fos = 0, gs = 0, gk = 0;
+    if (!fosf && V === 'a') medirFosfenos();
+
+    if (V === 'a') {
+      VICIOS.forEach(function (v) { v[0].classList.toggle('on', t >= v[1]); });
+      var op = t < 4.5 ? 1 : t < 4.62 ? 0.25 : t < 4.8 ? 1 : 1 - suave(4.8, 5.0, t);   // duas falhas e apaga
+      folha.style.filter = 'brightness(' + (1 + 0.35 * suave(1.6, 4.4, t)) + ') saturate(' + (1 + 0.5 * suave(1.6, 4.4, t)) + ')';
+      folha.style.opacity = op; folha.style.display = t >= 5.0 ? 'none' : '';
+      fos = t >= 4.9 ? suave(4.95, 6.5, t) : 0; cidade = suave(5.2, 6.6, t);
+    } else if (V === 'b') {
+      var sMin = 16 / W, e1 = vaivem(clamp((t - 1.6) / 3.0));
+      gs = Math.exp(Math.log(sMin) * e1); gk = vaivem(clamp((t - 4.6) / 1.8));
+      folha.style.transform = 'scale(' + gs + ')';
+      var of = clamp((gs - 0.05) / 0.06); folha.style.opacity = of; folha.style.display = of <= 0 ? 'none' : '';
+      cidade = gk;
+    } else {
+      pronto = t > 1.2;
+      var n = lamps.length;
+      lamps.forEach(function (el, k) { el.classList.toggle('off', limpo > (k + 0.6) / n * 0.86); });
+      folha.style.background = 'rgba(255,255,255,' + (1 - suave(0.04, 0.8, limpo)) + ')';
+      folha.style.display = limpo > 0.985 ? 'none' : '';
+      if (limpo === 0 && t > 2.2 && t - ultimoAviso > 5 && tFixo === null) {       // o convite: o botao principal falha sozinho
+        ultimoAviso = t; var b = folha.querySelector('.pg-b1'); b.classList.remove('aviso'); void b.offsetWidth; b.classList.add('aviso');
+      }
+    }
+    if (V !== 'c') pronto = t >= FIM;
+
+    var alvo = limpoFixo !== null ? limpoFixo : clamp(acum / (H * 1.7));
+    limpo = limpoFixo !== null ? limpoFixo : Math.max(limpo, limpo + (alvo - limpo) * Math.min(1, dt * 2.4));
+
+    ctx.fillStyle = '#05070D'; ctx.fillRect(0, 0, W, H);
+    if (V === 'b' && t > 1.6) grade(gs, gk);
+    ceu(t, V === 'c' ? 0 : cidade, fos);
+
+    var mostra = V === 'c' ? limpo > 0.5 : pronto;
+    marca.classList.toggle('vis', mostra); fa.classList.toggle('vis', mostra); fb.classList.toggle('vis', limpo > 0.9);
+    requestAnimationFrame(quadro);
+  }
+  requestAnimationFrame(quadro);
+})();
+</script>
+</body>
+</html>

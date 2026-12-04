@@ -1,0 +1,29 @@
+---
+// Moldura de toda pagina da Astros: cabecalho do documento, fonte local e o contrato de design.
+import '../styles/global.css';
+
+interface Props {
+  titulo: string;
+  descricao: string;
+  /** Classe inicial do <html> (a parte 1 comeca com a rolagem travada). */
+  classe?: string;
+}
+const { titulo, descricao, classe } = Astro.props;
+---
+
+<!doctype html>
+<html lang="pt-BR" class={classe}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descricao} />
+    <meta name="theme-color" content="#05070D" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fontes/jost-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <slot name="cabeca" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

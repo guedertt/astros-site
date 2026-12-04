@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astros | grandeza (esboço 18)</title>
+<!-- Esboco 18: a versao 2 do esboco 17 (Gabriel: "mais intuitiva, extremamente importante"), com grandeza.
+     Comeca no fim da parte 1, colado na gigante azul; a camera recua ate a Terra escura (a regua que todo mundo
+     conhece). Atras da estrela, o que parece so ceu sao as versoes da Astros: chegando perto de um aglomerado,
+     o espaco ondula e as estrelas se organizam no painel daquela versao (distorcao mistica, nao fisica; pedido
+     dele). Cada painel e maior que a Terra e que a estrela. Saindo, as estrelas se soltam e voltam a ser ceu.
+     Voo: a velocidade cresce com a distancia ate a coisa mais proxima (como Google Earth / No Man's Sky): longe,
+     se cruza o abismo em segundos; perto, da para encostar. De muito perto, cada ponto de luz e um sol.
+     Na distancia de leitura cada painel cabe inteiro na tela; so transborda se a pessoa chegar mais perto.
+     Controles: mouse = olhar; segurar o botao no vazio = voar para onde olha; W A S D; Shift acelera;
+     agarrar um painel formado e arrastar gira o painel.
+     ?cam=x,y,z&olha=x,y,z camera fixa (print)   ?print esconde a barra   ?sem-intro pula o recuo
+     Textos: rascunho de agente. Terra: NASA Black Marble (dominio publico), ver ativos/CREDITOS.md. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070D; }
+  body { font-family: "Jost", sans-serif; color: #E6E1D6; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #gl.mao { cursor: grab; } #gl.agarrado { cursor: grabbing; }
+  .marca { position: fixed; top: 28px; left: max(32px, 6vw); margin: 0; font-size: 14px; letter-spacing: .32em; z-index: 4; }
+  .esboco { position: fixed; z-index: 5; right: 20px; bottom: 16px; margin: 0; max-width: calc(100% - 40px); text-align: right; font: 400 12px/1.4 system-ui, sans-serif; color: #7D838C; }
+  .so-leitor { position: absolute; left: -9999px; }
+  @media (max-width: 720px) { .marca { left: 20px; top: 20px; } }
+</style>
+<script src="ativos/tempo-pontos.js"></script>
+<script src="ativos/terra-luzes.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<p class="marca">ASTROS</p>
+<main class="so-leitor"><h1>Astros: como este site foi feito</h1><ol id="lista"></ol></main>
+<p class="esboco" id="barra">esboço 18 · segurar voa para onde você olha · W A S D · Shift acelera · agarre um painel e gire</p>
+
+<script type="module">
+import * as THREE from 'three';
+
+const VERSOES = [
+  { data: '16 de outubro', txt: 'Um filme de cinco atos no espaço. Começava pela imagem, não pelo problema.', img: 0 },
+  { data: '16 de outubro', txt: 'O filme terminava numa colisão de galáxias. Era grandioso e não dizia nada sobre sites.', img: 1 },
+  { data: '9 de novembro', txt: 'A frase que mudou o rumo. O site passa a falar de quem o visita.', img: 'frase' },
+  { data: '9 de novembro', txt: 'O site genérico entra. O problema aparece antes de qualquer palavra.', img: 2 },
+  { data: '10 de novembro', txt: 'A câmera recua: o site é um entre milhares iguais.', img: 3 },
+  { data: '10 de novembro', txt: 'As ruas viram cidade, e a cidade vira a Terra à noite.', img: 4 },
+  { data: '10 de novembro', txt: 'A segunda parte como página comum. Saiu: não era o mesmo mundo.', img: 5 },
+  { data: '10 de novembro', txt: 'Constelações. A pessoa só assistia.', img: 6 },
+  { data: '10 de novembro', txt: 'O observatório. Ficou o gesto de tirar o ruído; saiu a sala pequena.', img: 7 },
+  { data: '10 de novembro', txt: 'A primeira parte construída de verdade. É o que você acabou de atravessar.', img: 8 },
+];
+const N = VERSOES.length, GX = 200, GY = 125, POR = GX * GY;
+
+const q = new URLSearchParams(location.search);
+const CALMO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vec = (s) => s ? s.split(',').map(Number) : null;
+const CAM_FIXA = vec(q.get('cam')), OLHA_FIXA = vec(q.get('olha'));
+if (q.has('print')) document.getElementById('barra').hidden = true;
+document.getElementById('lista').innerHTML = VERSOES.map(v => `<li>${v.data}: ${v.txt}</li>`).join('');
+await document.fonts.load('300 15px Jost'); await document.fonts.load('500 13px Jost');
+
+// ---------- escala do mundo (unidade = raio da Terra)
+const TERRA = new THREE.Vector3(0, 0, 0);
+const RS = 60, ESTRELA = new THREE.Vector3(0, 0, -400);   // a gigante azul: 60 Terras de raio
+const W = 600, H = W * .625;                                // cada painel: 300 Terras de largura, maior que a estrela
+const CENTROS = [], ROT = new Float32Array(N);
+for (let i = 0; i < N; i++) { const k = N - 1 - i;           // k = 0 e a versao de hoje, a mais perto da estrela
+  CENTROS.push(new THREE.Vector3(650 * Math.sin(k * .9 + .4), 220 * Math.cos(k * .7), -400 - 900 - k * 1000)); }
+
+let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+const gauss = () => { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * r()); };
+// cor real de estrela: muitas brancas e amarelas, algumas azuis, laranjas e vermelhas (o 100 mil como referencia)
+const ESPECTRO = [[.62, .72, 1], [.8, .85, 1], [1, .98, .96], [1, .93, .82], [1, .8, .58], [1, .64, .4]];
+const PESO = [.06, .16, .3, .26, .15, .07];
+function corEstrela() { let x = r(), i = 0; while (i < PESO.length - 1 && (x -= PESO[i]) > 0) i++; return ESPECTRO[i]; }
+
+// ---------- cena
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const dpr = Math.min(devicePixelRatio, 1.5); renderer.setPixelRatio(dpr);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05070d);
+const FOV = 50, TAN = Math.tan(FOV * Math.PI / 360);
+const camera = new THREE.PerspectiveCamera(FOV, 1, .003, 40000);
+const uEscala = { value: 1 }, uTempo = { value: 0 };
+
+// fundo: estrelas distantes com cor real, seguindo a camera
+const fundo = (() => {
+  const n = 7000, p = new Float32Array(n * 3), c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const z = r() * 2 - 1, a = r() * 6.283, k = Math.sqrt(1 - z * z), b = .12 + .88 * Math.pow(r(), 5), e = corEstrela();
+    p.set([k * Math.cos(a) * 30000, z * 30000, k * Math.sin(a) * 30000], i * 3); c.set([e[0] * b, e[1] * b, e[2] * b], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+  m.frustumCulled = false; m.renderOrder = -5; scene.add(m); return m;
+})();
+
+const RUIDO = /* glsl */`
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;} vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);} vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){ const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx); vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g;
+  vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy); vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy; i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx; vec4 j=p-49.0*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y); vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0)); vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3))); p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+  vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+  return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3))); }
+float fbm3(vec3 p){ float f=0.,a=.5; for(int i=0;i<5;i++){ f+=a*snoise(p); p*=2.02; a*=.5; } return f; }`;
+
+// ---------- a Terra: escura, com o resto das luzes que a pessoa apagou na parte 1, e um fio de atmosfera
+const texTerra = new THREE.TextureLoader().load(window.TERRA_LUZES); texTerra.colorSpace = THREE.SRGBColorSpace;
+const terra = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), new THREE.ShaderMaterial({
+  uniforms: { uLuz: { value: texTerra } },
+  vertexShader: `varying vec2 vUv; varying vec3 vNv; varying vec3 vV; void main(){ vUv = uv; vNv = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform sampler2D uLuz; varying vec2 vUv; varying vec3 vNv; varying vec3 vV;
+    void main(){ float mu = max(dot(vNv, vV), 0.); vec3 luz = texture2D(uLuz, vUv).rgb;
+      vec3 cor = vec3(.006, .009, .016) + luz * luz * vec3(1., .78, .5) * 1.3;
+      cor += vec3(.18, .55, .6) * pow(1. - mu, 7.) * .55;           // a borda da atmosfera, um fio
+      gl_FragColor = vec4(cor, 1.); }`,
+}));
+terra.rotation.set(-.8, -.75, 0);   // o Brasil virado para quem olha
+scene.add(terra);
+
+// ---------- a gigante azul (a mesma superficie aprovada; sem raios, coroa ou anel)
+const estrela = new THREE.Mesh(new THREE.SphereGeometry(RS, 128, 96), new THREE.ShaderMaterial({
+  uniforms: { uTempo },
+  vertexShader: `varying vec3 vN; varying vec3 vNv; varying vec3 vV; void main(){ vN = normal; vNv = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: RUIDO + /* glsl */`
+    varying vec3 vN; varying vec3 vNv; varying vec3 vV; uniform float uTempo;
+    void main(){
+      vec3 n = normalize(vN); float t = uTempo, mu = max(dot(normalize(vNv), normalize(vV)), 0.);
+      float n1 = fbm3(n * 2.4 + vec3(0., t * .07, t * .05)), cel = fbm3(n * 7. - t * .12);
+      vec3 AZUL = vec3(.048,.159,.638), CLARO = vec3(.624,.745,1.);
+      vec3 sup = mix(AZUL * 1.7, CLARO, .22 + .3 * smoothstep(-.4, .6, n1)) * (.85 + .3 * cel);
+      vec3 corre = vec3(t * .035, -t * .02, t * .03);
+      float gran = pow(abs(snoise(n * 9. + corre + .35 * vec3(n1, cel, -n1))), .4) * (.6 + .4 * pow(abs(snoise(n * 27. - corre * 1.6)), .4));
+      gran *= .8 + .2 * sqrt(abs(snoise(n * 80. + corre * 2.2)));
+      sup = sup * (.6 + .6 * gran) + CLARO * .12 * gran * gran;
+      gl_FragColor = vec4(sup * (.3 + .7 * pow(mu, .5)) * 1.2, 1.);
+    }`,
+}));
+estrela.position.copy(ESTRELA); scene.add(estrela);
+
+// ---------- as versoes: de longe, aglomerados de estrelas; de perto, o ceu se organiza no painel
+function grade(v) {
+  if (v.img !== 'frase') { const b = atob(window.CAMADAS_PONTOS[v.img]); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  const c = document.createElement('canvas'); c.width = GX; c.height = GY; const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, GX, GY); g.fillStyle = '#E6E1D6'; g.textAlign = 'center'; g.font = '300 15px Jost';
+  g.fillText('Estrelas não pedem', GX / 2, 56); g.fillText('para serem vistas.', GX / 2, 76);
+  const d = g.getImageData(0, 0, GX, GY).data, u = new Uint8Array(POR * 3);
+  for (let i = 0; i < POR; i++) { u[i * 3] = d[i * 4]; u[i * 3 + 1] = d[i * 4 + 1]; u[i * 3 + 2] = d[i * 4 + 2]; }
+  return u;
+}
+const NP = POR * N;
+const aCaos = new Float32Array(NP * 3), aGrade = new Float32Array(NP * 2), aPainel = new Float32Array(NP), aCor = new Float32Array(NP * 3), aCeu = new Float32Array(NP * 3), aR = new Float32Array(NP), aFica = new Float32Array(NP);
+VERSOES.forEach((v, i) => {
+  const u = grade(v), lum = new Float32Array(POR);
+  for (let p = 0; p < POR; p++) lum[p] = (.299 * u[p * 3] + .587 * u[p * 3 + 1] + .114 * u[p * 3 + 2]) / 255;
+  const L = (x, y) => lum[Math.min(GY - 1, Math.max(0, y)) * GX + Math.min(GX - 1, Math.max(0, x))];
+  const c = CENTROS[i];
+  for (let y = 0, k = i * POR; y < GY; y++) for (let x = 0; x < GX; x++, k++) {
+    const j = (y * GX + x) * 3;
+    aGrade[k * 2] = (x + .5 + (r() - .5) * .95) / GX - .5; aGrade[k * 2 + 1] = .5 - (y + .5 + (r() - .5) * .95) / GY;
+    aPainel[k] = i; aCor.set([u[j] / 255, u[j + 1] / 255, u[j + 2] / 255], k * 3); aR[k] = r();
+    // o caos: um aglomerado em volta do centro, mais denso no meio, como um aglomerado de verdade
+    const e = .7 + .3 * Math.pow(r(), .5);
+    aCaos.set([c.x + gauss() * W * .5 * e, c.y + gauss() * H * .6 * e, c.z + gauss() * W * .4 * e], k * 3);
+    const cs = corEstrela(), b = .05 + .7 * Math.pow(r(), 6); aCeu.set([cs[0] * b, cs[1] * b, cs[2] * b], k * 3);
+    // fica no painel o que tem desenho (bordas, letras); area chapada se apaga, mesmo branca
+    const borda = Math.min(1, Math.abs(4 * L(x, y) - L(x - 1, y) - L(x + 1, y) - L(x, y - 1) - L(x, y + 1)) * 2.5);
+    aFica[k] = r() < Math.min(.62, borda * 2.2 + lum[y * GX + x] * .1 + .01) ? 1 : 0;
+  }
+});
+const gV = new THREE.BufferGeometry();
+gV.setAttribute('position', new THREE.BufferAttribute(aCaos, 3)); gV.setAttribute('aGrade', new THREE.BufferAttribute(aGrade, 2));
+gV.setAttribute('aPainel', new THREE.BufferAttribute(aPainel, 1)); gV.setAttribute('aCor', new THREE.BufferAttribute(aCor, 3));
+gV.setAttribute('aCeu', new THREE.BufferAttribute(aCeu, 3)); gV.setAttribute('aR', new THREE.BufferAttribute(aR, 1)); gV.setAttribute('aFica', new THREE.BufferAttribute(aFica, 1));
+const uOrdem = { value: new Float32Array(N) }, uRot = { value: ROT };
+const versoes = new THREE.Points(gV, new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uEscala, uTempo, uOrdem, uRot, uCentro: { value: CENTROS }, uW: { value: W } },
+  vertexShader: /* glsl */`
+    attribute vec2 aGrade; attribute float aPainel; attribute vec3 aCor; attribute vec3 aCeu; attribute float aR; attribute float aFica;
+    uniform float uEscala, uTempo, uOrdem[${N}], uRot[${N}], uW; uniform vec3 uCentro[${N}];
+    varying vec3 vC; varying float vPx; varying float vSem;
+    void main(){
+      int i = int(aPainel + .5);
+      float o = uOrdem[i], ro = uRot[i]; vec3 c = uCentro[i];
+      // cada estrela entra na ordem num tempo seu: o ceu nao vira imagem de uma vez, ele desliza para o lugar
+      float op = smoothstep(0., 1., clamp(o * 1.5 - aR * .5, 0., 1.));
+      vec3 loc = vec3(aGrade.x * uW, aGrade.y * uW * .625, 0.);
+      vec3 ordem = c + vec3(loc.x * cos(ro), loc.y, -loc.x * sin(ro));
+      vec3 p = mix(position, ordem, op);
+      // a distorcao: no meio do caminho o espaco gira em volta do centro (nao e fisica; e o misterio)
+      float ang = op * (1. - op) * 4. * (aR - .5) * 2.4;
+      vec2 d = p.xy - c.xy; p.xy = c.xy + mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * d;
+      vec3 noPainel = mix(vec3(.86,.9,1.), aCor, .45) * (.45 + .8 * dot(aCor, vec3(.299,.587,.114)));
+      // formado: toda estrela toma a cor do print (e isso que deixa ler); o desenho (bordas, letras) brilha mais
+      vec3 cor = mix(aCeu, pow(aCor, vec3(1.6)) * .55 + noPainel * aFica * .3, op);
+      vec4 mv = modelViewMatrix * vec4(p, 1.);
+      gl_Position = projectionMatrix * mv;
+      // tamanho de verdade no espaco: de longe, um ponto; de muito perto, um sol que enche a tela
+      // no ceu, pequenas; formado o painel, do tamanho da celula (a imagem fecha e se le)
+      float tam = uW / 200. * mix(.45, .95, op);
+      vPx = clamp(tam * uEscala / -mv.z, 1., 900.);
+      gl_PointSize = vPx;
+      vC = cor; vSem = aR * 91.7;
+    }`,
+  fragmentShader: RUIDO + /* glsl */`
+    varying vec3 vC; varying float vPx; varying float vSem; uniform float uTempo;
+    void main(){
+      vec2 c = gl_PointCoord - .5; float r2 = dot(c, c) * 4.;
+      if (r2 > 1.) discard;
+      if (vPx < 18.) { gl_FragColor = vec4(vC * (1. - r2 * r2) * min(1., vPx / 2.), 1.); return; }
+      // de perto: um disco de estrela, com a borda mais escura e a superficie em movimento
+      float mu = sqrt(1. - r2);
+      vec3 n = vec3(c * 2., mu);
+      float gran = fbm3(n * 4. + vec3(vSem, uTempo * .06, 0.));
+      // a cor da estrela no maximo do brilho: e luz, nao pedra
+      vec3 base = vC / max(max(vC.r, vC.g), max(vC.b, 1e-3));
+      vec3 cor = base * (.9 + .2 * gran) * (.5 + .5 * pow(mu, .4)) * 1.35;
+      float liga = smoothstep(18., 60., vPx);
+      gl_FragColor = vec4(mix(vC * (1. - r2 * r2), cor, liga), 1.);
+    }`,
+}));
+versoes.frustumCulled = false; versoes.renderOrder = 2; scene.add(versoes);
+
+// o que mudou, escrito no espaco embaixo de cada painel; so aparece com o painel formado
+const rotulos = VERSOES.map((v, i) => {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#9aa0a8'; g.font = '500 30px Jost'; g.fillText(v.data, 8, 40);
+  g.fillStyle = '#E6E1D6'; g.font = '300 48px Jost';
+  let linha = '', y = 104; for (const p of v.txt.split(' ')) { const t = linha ? linha + ' ' + p : p; if (g.measureText(t).width > 1000) { g.fillText(linha, 8, y); linha = p; y += 60; } else linha = t; } g.fillText(linha, 8, y);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W * .42, W * .42 / 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }));
+  m.renderOrder = 3; scene.add(m); return m;
+});
+
+// ---------- mover-se
+const pos = new THREE.Vector3(), vel = new THREE.Vector3(), teclas = new Set();
+let yaw = 0, pitch = 0, mx = 0, my = 0, voando = false, agarrado = -1, ultimoX = 0;
+const FINAL = new THREE.Vector3(0, 1.6, 3.2);                 // atras da Terra, olhando a estrela: a Terra e o arco embaixo
+const INICIO = ESTRELA.clone().add(new THREE.Vector3(0, 0, RS * 1.25));
+let intro = (CAM_FIXA || q.has('sem-intro')) ? 1 : 0;
+pos.copy(intro ? FINAL : INICIO);
+const olharPara = (alvo) => { const d = alvo.clone().sub(pos).normalize(); yaw = Math.atan2(-d.x, -d.z); pitch = Math.asin(d.y); };
+if (CAM_FIXA) { pos.set(...CAM_FIXA); olharPara(new THREE.Vector3(...(OLHA_FIXA || [0, 0, -400]))); } else olharPara(ESTRELA);
+const direcao = (yw, pt, a = new THREE.Vector3()) => a.set(-Math.sin(yw) * Math.cos(pt), Math.sin(pt), -Math.cos(yw) * Math.cos(pt));
+
+// agarrar: so um painel ja formado
+const raio = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function painelSob(e) {
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1)); raio.setFromCamera(ndc, camera);
+  let melhor = -1, dist = Infinity;
+  for (let i = 0; i < N; i++) { if (uOrdem.value[i] < .85) continue;
+    const ro = ROT[i], nrm = new THREE.Vector3(Math.sin(ro), 0, Math.cos(ro)), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(nrm, CENTROS[i]);
+    const hit = raio.ray.intersectPlane(pl, new THREE.Vector3()); if (!hit) continue;
+    const d = hit.clone().sub(CENTROS[i]), lx = d.x * Math.cos(ro) - d.z * Math.sin(ro);
+    if (Math.abs(lx) < W / 2 && Math.abs(d.y) < H / 2) { const t = hit.distanceTo(pos); if (t < dist) { dist = t; melhor = i; } } }
+  return melhor;
+}
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ultimoX = e.clientX; const p = painelSob(e); if (p >= 0) { agarrado = p; canvas.className = 'agarrado'; } else voando = true; });
+addEventListener('pointermove', (e) => {
+  if (agarrado >= 0) { ROT[agarrado] += (e.clientX - ultimoX) * .005; ultimoX = e.clientX; return; }
+  mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1;
+  canvas.className = painelSob(e) >= 0 ? 'mao' : '';
+});
+const solta = () => { voando = false; agarrado = -1; canvas.className = ''; };
+canvas.addEventListener('pointerup', solta); canvas.addEventListener('pointercancel', solta);
+addEventListener('keydown', (e) => { if (/^(Key[WASD]|Arrow|Shift)/.test(e.code)) teclas.add(e.code); });
+addEventListener('keyup', (e) => teclas.delete(e.code)); addEventListener('blur', () => teclas.clear());
+
+function tamanho() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); uEscala.value = innerHeight * dpr / (2 * TAN); }
+addEventListener('resize', tamanho); tamanho();
+
+// distancia ate a coisa mais proxima: e ela que manda na velocidade
+function maisPerto() {
+  let d = Math.min(pos.distanceTo(TERRA) - 1, pos.distanceTo(ESTRELA) - RS);
+  for (let i = 0; i < N; i++) {
+    const c = CENTROS[i], o = uOrdem.value[i];
+    if (o > .5) { const ro = ROT[i], dz = Math.abs((pos.x - c.x) * Math.sin(ro) + (pos.z - c.z) * Math.cos(ro)); d = Math.min(d, Math.max(dz, pos.distanceTo(c) - W * .6)); }
+    else d = Math.min(d, Math.max(pos.distanceTo(c) - W * .5, 2));
+  }
+  return Math.max(d, .004);
+}
+
+// ---------- quadro
+const dir = new THREE.Vector3(), lado = new THREE.Vector3(), cima = new THREE.Vector3(0, 1, 0), alvo = new THREE.Vector3(), tmp = new THREE.Vector3();
+let antes = performance.now() / 1000;
+function quadro() {
+  const agora = performance.now() / 1000, dt = Math.min(agora - antes, .05); antes = agora; uTempo.value += dt;
+
+  // o recuo de volta ao ceu: da superficie da estrela ate atras da Terra, sem corte (distancia em escala exponencial)
+  if (intro < 1) {
+    intro = Math.min(1, intro + dt / (CALMO ? .01 : 7)); const e = intro < .5 ? 2 * intro * intro : 1 - Math.pow(-2 * intro + 2, 2) / 2;
+    const dA = RS * 1.25, dB = FINAL.distanceTo(ESTRELA), d = dA * Math.pow(dB / dA, e);
+    const dirA = new THREE.Vector3(0, 0, 1), dirB = FINAL.clone().sub(ESTRELA).normalize();
+    pos.copy(ESTRELA).addScaledVector(dirA.lerp(dirB, e).normalize(), d); olharPara(ESTRELA);
+    if (voando || teclas.size) intro = 1;
+  }
+
+  const fixo = !!CAM_FIXA, offY = fixo ? 0 : -mx * .55, offP = fixo ? 0 : -my * .38;
+  if (voando && agarrado < 0) { yaw += offY * dt * .9; pitch = THREE.MathUtils.clamp(pitch + offP * dt * .9, -1.3, 1.3); }
+  direcao(yaw + offY, THREE.MathUtils.clamp(pitch + offP, -1.45, 1.45), dir); lado.crossVectors(dir, cima).normalize();
+
+  // a velocidade e a distancia: longe se atravessa o abismo; perto se encosta
+  const v = THREE.MathUtils.clamp(maisPerto() * 1.1, .015, 5000) * (teclas.has('ShiftLeft') || teclas.has('ShiftRight') ? 3 : 1);
+  alvo.set(0, 0, 0);
+  if (voando && agarrado < 0) alvo.addScaledVector(dir, v);
+  if (teclas.has('KeyW') || teclas.has('ArrowUp')) alvo.addScaledVector(dir, v);
+  if (teclas.has('KeyS') || teclas.has('ArrowDown')) alvo.addScaledVector(dir, -v);
+  if (teclas.has('KeyA') || teclas.has('ArrowLeft')) alvo.addScaledVector(lado, -v);
+  if (teclas.has('KeyD') || teclas.has('ArrowRight')) alvo.addScaledVector(lado, v);
+  vel.lerp(alvo, 1 - Math.exp(-dt * 4)); pos.addScaledVector(vel, dt);
+  // ninguem entra na Terra nem na estrela
+  for (const [c, rr] of [[TERRA, 1.002], [ESTRELA, RS * 1.002]]) { tmp.copy(pos).sub(c); if (tmp.length() < rr) pos.copy(c).addScaledVector(tmp.normalize(), rr); }
+
+  camera.position.copy(pos); camera.lookAt(tmp.copy(pos).add(dir)); camera.updateMatrixWorld(); fundo.position.copy(pos);
+
+  // a distorcao: perto de um aglomerado, ele se organiza no painel; na distancia de leitura o painel cabe inteiro na tela
+  for (let i = 0; i < N; i++) {
+    const d = pos.distanceTo(CENTROS[i]);
+    const alvoO = 1 - THREE.MathUtils.smoothstep(d, W * 1.25, W * 2.6);
+    uOrdem.value[i] += (alvoO - uOrdem.value[i]) * (1 - Math.exp(-dt * (CALMO ? 20 : 1.4)));
+    if (fixo) uOrdem.value[i] = alvoO;
+    const m = rotulos[i], ro = ROT[i];
+    m.position.set(CENTROS[i].x + (-W * .29) * Math.cos(ro), CENTROS[i].y - H * .62, CENTROS[i].z - (-W * .29) * Math.sin(ro)); m.rotation.set(0, ro, 0);
+    const deFrente = tmp.copy(pos).sub(m.position).dot(new THREE.Vector3(Math.sin(ro), 0, Math.cos(ro))) > 0;
+    m.material.opacity = deFrente ? THREE.MathUtils.smoothstep(uOrdem.value[i], .85, 1) : 0; m.visible = m.material.opacity > .01;
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
